@@ -9,8 +9,9 @@ export type Graph = { pos: Map<string, P>; adj: Map<string, Set<string>> };
 /** Panfletos por km na simulação (só para os números do login; não é dado da operação) */
 export const FLYERS_PER_KM = 140;
 
-/** Pessoa fictícia: a tela de login é pública, então nada de fotos ou nomes reais da equipe */
-export const WALKER = { name: 'Ana', color: '#F6D35C' };
+/** Quem aparece em campo (fictício: a tela de login é pública, então nada de fotos ou nomes reais da equipe) */
+export const ANA = { name: 'Ana', status: 'Panfletando', kind: 'person' as const };
+export const CAR = { name: 'Carro de som', status: 'Divulgando', kind: 'car' as const };
 
 export const edgeKey = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
 
@@ -51,6 +52,49 @@ export function healSeams(g: Graph, dist: (a: P, b: P) => number, tol = 4) {
   }
 }
 
+/**
+ * Cria os cruzamentos: as tiles simplificam as linhas e podem tirar o ponto onde duas ruas se cruzam.
+ * Onde dois trechos se cortam, os dois passam a ter um ponto em comum ali.
+ */
+export function splitCrossings(g: Graph) {
+  type E = { a: string; b: string; A: P; B: P };
+  const edges: E[] = [];
+  for (const [a, ns] of g.adj) for (const b of ns) if (a < b) edges.push({ a, b, A: g.pos.get(a)!, B: g.pos.get(b)! });
+  // grade espacial para comparar só trechos próximos
+  const cell = 0.002, buckets = new Map<string, number[]>();
+  edges.forEach((e, i) => {
+    for (let x = Math.floor(Math.min(e.A[0], e.B[0]) / cell); x <= Math.floor(Math.max(e.A[0], e.B[0]) / cell); x++)
+      for (let y = Math.floor(Math.min(e.A[1], e.B[1]) / cell); y <= Math.floor(Math.max(e.A[1], e.B[1]) / cell); y++) {
+        const k = `${x},${y}`; if (!buckets.has(k)) buckets.set(k, []); buckets.get(k)!.push(i);
+      }
+  });
+  const cuts = new Map<number, { t: number; key: string; p: P }[]>();
+  const seen = new Set<string>();
+  for (const list of buckets.values()) for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+    const [u, v] = list[i] < list[j] ? [list[i], list[j]] : [list[j], list[i]];
+    const pair = `${u}|${v}`;
+    if (seen.has(pair)) continue; seen.add(pair);
+    const e = edges[u], f = edges[v];
+    if (e.a === f.a || e.a === f.b || e.b === f.a || e.b === f.b) continue;
+    const r = [e.B[0] - e.A[0], e.B[1] - e.A[1]], q = [f.B[0] - f.A[0], f.B[1] - f.A[1]];
+    const den = r[0] * q[1] - r[1] * q[0];
+    if (Math.abs(den) < 1e-14) continue;
+    const t = ((f.A[0] - e.A[0]) * q[1] - (f.A[1] - e.A[1]) * q[0]) / den;
+    const s2 = ((f.A[0] - e.A[0]) * r[1] - (f.A[1] - e.A[1]) * r[0]) / den;
+    if (t <= 1e-6 || t >= 1 - 1e-6 || s2 <= 1e-6 || s2 >= 1 - 1e-6) continue;
+    const p: P = [e.A[0] + r[0] * t, e.A[1] + r[1] * t];
+    const key = `x${p[0].toFixed(6)},${p[1].toFixed(6)}`;
+    if (!cuts.has(u)) cuts.set(u, []); cuts.get(u)!.push({ t, key, p });
+    if (!cuts.has(v)) cuts.set(v, []); cuts.get(v)!.push({ t: s2, key, p });
+  }
+  for (const [i, cs] of cuts) {
+    const e = edges[i];
+    g.adj.get(e.a)!.delete(e.b); g.adj.get(e.b)!.delete(e.a);
+    const chain = [{ key: e.a, p: e.A }, ...cs.sort((x, y) => x.t - y.t), { key: e.b, p: e.B }];
+    for (let k = 1; k < chain.length; k++) link(g, chain[k - 1].key, chain[k - 1].p, chain[k].key, chain[k].p);
+  }
+}
+
 /** Só as ruas com as duas pontas dentro do território */
 export function clip(g: Graph, inside: (p: P) => boolean): Graph {
   const out = emptyGraph();
@@ -74,7 +118,7 @@ export type Story = {
  * Percurso de cobertura: anda preferindo ruas ainda não cobertas e seguindo reto; quando não há
  * rua nova por perto, vai pelo caminho mais curto até a rua nova mais próxima (como um panfleteiro faria).
  */
-export function coverageWalk(g: Graph, dist: (a: P, b: P) => number, start: string, opts: { maxSteps?: number; rnd?: () => number } = {}): Story | null {
+export function coverageWalk(g: Graph, dist: (a: P, b: P) => number, start: string, opts: { maxSteps?: number; maxMeters?: number; rnd?: () => number } = {}): Story | null {
   const rnd = opts.rnd ?? Math.random;
   if (!g.adj.has(start)) return null;
   const total = [...g.adj].reduce((t, [k, ns]) => t + [...ns].reduce((s, n) => s + (k < n ? dist(g.pos.get(k)!, g.pos.get(n)!) : 0), 0), 0);
@@ -82,7 +126,7 @@ export function coverageWalk(g: Graph, dist: (a: P, b: P) => number, start: stri
   const used = new Set<string>();
   const heading = (a: P, b: P) => Math.atan2(b[1] - a[1], b[0] - a[0]);
   const keys: string[] = [start];
-  let cur = start, prev = '';
+  let cur = start, prev = '', walked = 0;
   const nearestNew = (from: string): string[] | null => {
     const seen = new Map<string, string>([[from, '']]);
     const q = [from];
@@ -99,7 +143,7 @@ export function coverageWalk(g: Graph, dist: (a: P, b: P) => number, start: stri
     }
     return null;
   };
-  for (let step = 0; step < (opts.maxSteps ?? 4000); step++) {
+  for (let step = 0; step < (opts.maxSteps ?? 4000) && walked < (opts.maxMeters ?? Infinity); step++) {
     const here = g.pos.get(cur)!;
     const fresh = [...g.adj.get(cur)!].filter((n) => !used.has(edgeKey(cur, n)));
     let hop: string[];
@@ -113,7 +157,7 @@ export function coverageWalk(g: Graph, dist: (a: P, b: P) => number, start: stri
       if (!r) break; // território todo coberto
       hop = r;
     }
-    for (const n of hop) { used.add(edgeKey(cur, n)); keys.push(n); prev = cur; cur = n; }
+    for (const n of hop) { used.add(edgeKey(cur, n)); walked += dist(g.pos.get(cur)!, g.pos.get(n)!); keys.push(n); prev = cur; cur = n; }
   }
   // distâncias e cobertura ao longo do caminho
   const path = keys.map((k) => g.pos.get(k)!);

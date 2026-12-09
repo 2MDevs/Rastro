@@ -1,21 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
 import maplibregl, { GeoJSONSource, Map as MlMap } from 'maplibre-gl';
-import { at, clip, coverageWalk, emptyGraph, healSeams, link, P, Story, WALKER } from './fieldStory';
-import { storePin, walkerPill } from './walkerPill';
+import { ANA, at, CAR, clip, coverageWalk, emptyGraph, healSeams, link, P, splitCrossings, Story } from './fieldStory';
+import { startMarker, storePin, walkerPill } from './walkerPill';
 
 /**
- * Fundo do login: mapa real (OpenFreeMap escuro, dados OpenStreetMap) com uma simulação do produto:
- * um território planejado e uma panfleteira cobrindo as ruas dele, ao vivo. As ruas vêm do próprio mapa.
+ * Fundo do login: mapa real (OpenFreeMap escuro, dados OpenStreetMap) na orla do Recreio dos Bandeirantes,
+ * nas cores do Rastro. Por cima, uma simulação: a Ana panfletando pelas ruas do bairro e um carro de som
+ * na avenida da praia, cada um com o ponto onde o percurso começou, e a loja. As ruas vêm do próprio mapa.
  */
 const STYLE = 'https://tiles.openfreemap.org/styles/dark';
-// Copacabana (Rio de Janeiro): loja fictícia perto da Rua Barata Ribeiro, território ao redor dela
-export const STORE: P = [-43.1858, -22.9668];
-const START: P = STORE;
-const HALF: P = [0.0034, 0.0024];      // território de ~700 m × 530 m
-const SPEED = 60;                      // metros simulados por segundo (igual à ilustração)
-const STREETS = ['minor', 'service', 'tertiary', 'secondary', 'primary'];
-
-export type Stats = { km: number; coverage: number };
+// Recreio dos Bandeirantes (Rio de Janeiro): o que aparece na tela (terra em cima, mar embaixo à direita)
+const VIEW: [P, P] = [[-43.4905, -23.0345], [-43.4445, -23.0045]];
+// no celular só cabe o bairro da Ana, a loja e um pedaço da orla
+const VIEW_PHONE: [P, P] = [[-43.4835, -23.0290], [-43.4630, -23.0140]];
+export const STORE: P = [-43.4662, -23.0202];       // loja fictícia
+const ANA_AREA = { c: [-43.4775, -23.0185] as P, half: [0.0045, 0.0030] as P }; // ruas onde a Ana panfleta
+const CAR_FROM: P = [-43.4840, -23.0315];            // carro de som sai do lado do Pontal, pela avenida da praia
+const SPEED = { ana: 45, car: 110 };                 // metros simulados por segundo
+const MINOR = ['minor', 'service', 'tertiary'];
+const MAJOR = ['primary', 'secondary', 'trunk', 'tertiary'];
 
 export function meters(a: P, b: P) {
   const R = 6371000, r = Math.PI / 180;
@@ -24,128 +27,164 @@ export function meters(a: P, b: P) {
 }
 const key = (c: number[]) => `${c[0].toFixed(5)},${c[1].toFixed(5)}`;
 
-/** Grafo das ruas do território, a partir das ruas que o mapa já carregou */
-export function territoryStory(m: Pick<MlMap, 'querySourceFeatures'>, center: P): Story | null {
-  const feats = m.querySourceFeatures('openmaptiles', { sourceLayer: 'transportation', filter: ['in', ['get', 'class'], ['literal', STREETS]] });
+/** Grafo das ruas (das classes pedidas) dentro de uma caixa, costurado nas bordas das tiles */
+export function streetGraph(m: Pick<MlMap, 'querySourceFeatures'>, classes: string[], c: P, half: P) {
+  const feats = m.querySourceFeatures('openmaptiles', { sourceLayer: 'transportation', filter: ['in', ['get', 'class'], ['literal', classes]] });
   const g = emptyGraph();
   for (const f of feats) {
     const geom = f.geometry;
     const lines = geom.type === 'LineString' ? [geom.coordinates] : geom.type === 'MultiLineString' ? geom.coordinates : [];
     for (const l of lines) for (let i = 1; i < l.length; i++) link(g, key(l[i - 1]), [l[i - 1][0], l[i - 1][1]], key(l[i]), [l[i][0], l[i][1]]);
   }
-  const inside = (p: P) => Math.abs(p[0] - center[0]) <= HALF[0] && Math.abs(p[1] - center[1]) <= HALF[1];
-  // só o que está perto do território (a costura compara pedaços entre si)
-  const near = clip(g, (p) => Math.abs(p[0] - center[0]) <= HALF[0] * 1.6 && Math.abs(p[1] - center[1]) <= HALF[1] * 1.6);
+  const box = (k: number) => (p: P) => Math.abs(p[0] - c[0]) <= half[0] * k && Math.abs(p[1] - c[1]) <= half[1] * k;
+  // trechos que passam perto da caixa (um trecho longo pode ter as duas pontas fora dela)
+  const near = emptyGraph();
+  const [w, s, e, n] = [c[0] - half[0] * 1.4, c[1] - half[1] * 1.4, c[0] + half[0] * 1.4, c[1] + half[1] * 1.4];
+  for (const [a, ns] of g.adj) for (const b of ns) {
+    const A = g.pos.get(a)!, B = g.pos.get(b)!;
+    if (Math.max(A[0], B[0]) < w || Math.min(A[0], B[0]) > e || Math.max(A[1], B[1]) < s || Math.min(A[1], B[1]) > n) continue;
+    link(near, a, A, b, B);
+  }
   healSeams(near, meters);
-  const t = clip(near, inside);
-  if (t.adj.size < 25) return null;
-  // começa no cruzamento mais perto do meio da borda de baixo do território
-  const corner: P = [center[0], center[1] - HALF[1]];
-  let start = '', best = Infinity;
-  for (const [k, ns] of t.adj) { const d = meters(t.pos.get(k)!, corner); if (ns.size >= 2 && d < best) { best = d; start = k; } }
-  return coverageWalk(t, meters, start);
+  splitCrossings(near);
+  // corta os trechos longos em pedaços para a caixa não perder ruas que só passam por ela
+  densify(near, 25);
+  return clip(near, box(1));
 }
 
-const line = (coords: P[]) => ({ type: 'Feature' as const, properties: {}, geometry: { type: 'LineString' as const, coordinates: coords } });
-const multi = (segs: [P, P][]) => ({ type: 'Feature' as const, properties: {}, geometry: { type: 'MultiLineString' as const, coordinates: segs } });
-const box = (c: P) => {
-  const [w, s, e, n] = [c[0] - HALF[0], c[1] - HALF[1], c[0] + HALF[0], c[1] + HALF[1]];
-  return { type: 'Feature' as const, properties: {}, geometry: { type: 'Polygon' as const, coordinates: [[[w, s], [e, s], [e, n], [w, n], [w, s]]] } };
-};
+/** Põe pontos a cada `step` metros nos trechos longos */
+function densify(g: ReturnType<typeof emptyGraph>, step: number) {
+  const edges: [string, string][] = [];
+  for (const [a, ns] of g.adj) for (const b of ns) if (a < b) edges.push([a, b]);
+  for (const [a, b] of edges) {
+    const A = g.pos.get(a)!, B = g.pos.get(b)!, n = Math.floor(meters(A, B) / step);
+    if (n < 2) continue;
+    g.adj.get(a)!.delete(b); g.adj.get(b)!.delete(a);
+    let prev = a;
+    for (let i = 1; i < n; i++) {
+      const k = `${a}~${b}~${i}`, p: P = [A[0] + ((B[0] - A[0]) * i) / n, A[1] + ((B[1] - A[1]) * i) / n];
+      link(g, prev, g.pos.get(prev)!, k, p); prev = k;
+    }
+    link(g, prev, g.pos.get(prev)!, b, B);
+  }
+}
 
-/** Recolore o estilo escuro do OpenFreeMap com as cores do Rastro (grafite, amarelo só nos dados) e tira ícones de terceiros */
+function nearest(g: ReturnType<typeof emptyGraph>, to: P, minDegree = 1) {
+  let best = '', d = Infinity;
+  for (const [k, ns] of g.adj) { const e = meters(g.pos.get(k)!, to); if (ns.size >= minDegree && e < d) { d = e; best = k; } }
+  return best;
+}
+
+/** A Ana cobre as ruas do bairro, rua por rua */
+export function anaStory(m: Pick<MlMap, 'querySourceFeatures'>): Story | null {
+  const g = streetGraph(m, MINOR, ANA_AREA.c, ANA_AREA.half);
+  if (g.adj.size < 20) return null;
+  return coverageWalk(g, meters, nearest(g, [ANA_AREA.c[0] - ANA_AREA.half[0], ANA_AREA.c[1] + ANA_AREA.half[1]], 2), { maxMeters: 4500 });
+}
+
+/** O carro de som segue reto pelas avenidas, a partir do lado do Pontal */
+export function carStory(m: Pick<MlMap, 'querySourceFeatures'>): Story | null {
+  const c: P = [(VIEW[0][0] + VIEW[1][0]) / 2, (VIEW[0][1] + VIEW[1][1]) / 2];
+  const g = streetGraph(m, MAJOR, c, [(VIEW[1][0] - VIEW[0][0]) / 2, (VIEW[1][1] - VIEW[0][1]) / 2]);
+  if (g.adj.size < 6) return null;
+  return coverageWalk(g, meters, nearest(g, CAR_FROM), { maxMeters: 4200, rnd: () => 0 });
+}
+
+/** Recolore o estilo escuro do OpenFreeMap como no desenho: terra grafite, mar quase preto, ruas cinza; sem ícones de terceiros */
 export function rastroLook(m: MlMap) {
   const set = (id: string, prop: string, v: unknown) => { try { m.setPaintProperty(id, prop, v); } catch { /* camada sem a propriedade */ } };
   for (const l of m.getStyle().layers ?? []) {
     const id = l.id.toLowerCase();
-    if (l.type === 'background') set(l.id, 'background-color', '#121211');
+    if (l.type === 'background') set(l.id, 'background-color', '#232322');
     else if (l.type === 'fill') {
-      if (/water|ocean|sea/.test(id)) set(l.id, 'fill-color', '#15191C');
-      else if (/park|wood|forest|grass|landcover|green/.test(id)) { set(l.id, 'fill-color', '#151813'); set(l.id, 'fill-opacity', 0.9); }
-      else if (/building/.test(id)) { set(l.id, 'fill-color', '#1B1A18'); set(l.id, 'fill-outline-color', '#24231F'); }
-      else set(l.id, 'fill-color', '#141413');
+      if (/water|ocean|sea/.test(id)) set(l.id, 'fill-color', '#141414');
+      else if (/park|wood|forest|grass|landcover|green/.test(id)) { set(l.id, 'fill-color', '#1F201E'); set(l.id, 'fill-opacity', 1); }
+      else if (/building/.test(id)) { set(l.id, 'fill-color', '#2A2A28'); set(l.id, 'fill-outline-color', '#30302D'); }
+      else set(l.id, 'fill-color', '#232322');
     } else if (l.type === 'fill-extrusion') m.setLayoutProperty(l.id, 'visibility', 'none');
     else if (l.type === 'line') {
-      if (/water|river|stream/.test(id)) set(l.id, 'line-color', '#15191C');
-      else if (/boundary|admin/.test(id)) set(l.id, 'line-opacity', 0.25);
-      else if (/motorway|trunk|primary|secondary/.test(id)) set(l.id, 'line-color', '#3D3B35');
-      else set(l.id, 'line-color', '#2E2D29');
+      if (/water|river|stream/.test(id)) set(l.id, 'line-color', '#141414');
+      else if (/boundary|admin/.test(id)) set(l.id, 'line-opacity', 0.2);
+      else if (/motorway|trunk|primary|secondary/.test(id)) set(l.id, 'line-color', '#3E3E3B');
+      else set(l.id, 'line-color', '#333331');
     } else if (l.type === 'symbol') {
       if ((l.layout as any)?.['icon-image']) m.setLayoutProperty(l.id, 'visibility', 'none');
-      set(l.id, 'text-color', /water|ocean|sea/.test(id) ? '#4A5560' : '#7C7A72');
-      set(l.id, 'text-halo-color', '#0B0B0A');
+      set(l.id, 'text-color', /water|ocean|sea/.test(id) ? '#3E3E3B' : '#6E6E69');
+      set(l.id, 'text-halo-color', '#1A1A19');
     }
   }
 }
 
-export default function LoginMap({ onReady, onStats, styleUrl = STYLE }: { onReady?: () => void; onStats?: (s: Stats) => void; styleUrl?: string }) {
+const line = (coords: P[]) => ({ type: 'Feature' as const, properties: {}, geometry: { type: 'LineString' as const, coordinates: coords } });
+
+type Actor = { story: Story; speed: number; source: string; pill: maplibregl.Marker };
+
+export default function LoginMap({ onReady, styleUrl = STYLE }: { onReady?: () => void; styleUrl?: string }) {
   const el = useRef<HTMLDivElement>(null);
   const [shown, setShown] = useState(false);
 
   useEffect(() => {
     if (!el.current) return;
     const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    let raf = 0, alive = true, timer: ReturnType<typeof setTimeout> | undefined, tries = 0, lastReport = 0;
+    let raf = 0, alive = true, timer: ReturnType<typeof setTimeout> | undefined, tries = 0;
     let m: MlMap;
     try {
-      m = new maplibregl.Map({ container: el.current, style: styleUrl, center: START, zoom: 15.4, pitch: 0, interactive: false, attributionControl: { compact: true }, fadeDuration: 0 });
+      m = new maplibregl.Map({ container: el.current, style: styleUrl, bounds: VIEW, interactive: false, attributionControl: { compact: true }, fadeDuration: 0 });
     } catch { return; } // sem WebGL: fica a ilustração
-    const pill = new maplibregl.Marker({ element: walkerPill(WALKER), anchor: 'bottom' });
+    const markers: maplibregl.Marker[] = [];
+    const add = (mk: maplibregl.Marker) => { markers.push(mk); return mk.addTo(m); };
 
-    const frame = (story: Story, t0: number) => (now: number) => {
-      if (!alive) return;
-      const len = story.cum[story.cum.length - 1];
-      const d = still ? len : Math.min(len, ((now - t0) / 1000) * SPEED);
-      const s = at(story, d);
-      (m.getSource('trail') as GeoJSONSource).setData(line(s.trail));
-      pill.setLngLat(s.head);
-      if (now - lastReport > 150 || d >= len) { lastReport = now; onStats?.({ km: d / 1000, coverage: s.coverage }); }
-      if (still) return;
-      if (d < len) { raf = requestAnimationFrame(frame(story, t0)); return; }
-      // território coberto: pausa e recomeça
-      timer = setTimeout(() => { if (alive) raf = requestAnimationFrame(frame(story, performance.now())); }, 3500);
+    const run = (actors: Actor[]) => {
+      const t0 = performance.now();
+      const frame = (now: number) => {
+        if (!alive) return;
+        let busy = false;
+        for (const a of actors) {
+          const len = a.story.cum[a.story.cum.length - 1];
+          const d = still ? len : Math.min(len, ((now - t0) / 1000) * a.speed);
+          if (d < len) busy = true;
+          const s = at(a.story, d);
+          (m.getSource(a.source) as GeoJSONSource).setData(line(s.trail));
+          a.pill.setLngLat(s.head);
+        }
+        if (still) return;
+        if (busy) { raf = requestAnimationFrame(frame); return; }
+        timer = setTimeout(() => alive && run(actors), 3000); // todos chegaram: pausa e recomeça
+      };
+      raf = requestAnimationFrame(frame);
     };
 
     const start = () => {
-      const story = territoryStory(m, START);
-      if (!story) { if (++tries < 8) timer = setTimeout(() => alive && start(), 1200); return; }
-      // todas as ruas do território (o que precisa ser coberto)
-      (m.getSource('streets') as GeoJSONSource).setData(multi(story.edges[story.edges.length - 1]));
-      pill.setLngLat(story.path[0]).addTo(m);
-      const tag = document.createElement('div');
-      tag.textContent = 'TERRITÓRIO · SETOR 3';
-      tag.style.cssText = 'font:600 12px Poppins,system-ui,sans-serif;letter-spacing:.12em;color:#F6D35C;pointer-events:none;white-space:nowrap';
-      // no celular, embaixo do território (em cima ficam os números)
-      const wideNow = (el.current?.clientWidth ?? 1200) >= 1024;
-      new maplibregl.Marker({ element: tag, anchor: wideNow ? 'bottom-right' : 'top-right', offset: [0, wideNow ? -8 : 8] })
-        .setLngLat([START[0] + HALF[0], START[1] + (wideNow ? HALF[1] : -HALF[1])]).addTo(m);
+      const ana = anaStory(m), car = carStory(m);
+      if (!ana && !car) { if (++tries < 8) timer = setTimeout(() => alive && start(), 1200); return; }
+      const actors: Actor[] = [];
+      for (const [story, who, speed, source] of [[ana, ANA, SPEED.ana, 'trail-ana'], [car, CAR, SPEED.car, 'trail-car']] as const) {
+        if (!story) continue;
+        add(new maplibregl.Marker({ element: startMarker(), anchor: 'left', offset: [-12, 0] }).setLngLat(story.path[0]));
+        actors.push({ story, speed, source, pill: add(new maplibregl.Marker({ element: walkerPill(who), anchor: 'bottom', offset: [0, 6] }).setLngLat(story.path[0])) });
+      }
       setShown(true); onReady?.();
-      raf = requestAnimationFrame(frame(story, performance.now()));
+      run(actors);
     };
 
     m.on('load', () => {
       rastroLook(m);
-      m.addSource('area', { type: 'geojson', data: box(START) });
-      m.addSource('streets', { type: 'geojson', data: multi([]) });
-      m.addSource('trail', { type: 'geojson', data: line([]) });
-      m.addLayer({ id: 'area-fill', type: 'fill', source: 'area', paint: { 'fill-color': '#F6D35C', 'fill-opacity': 0.06 } });
-      m.addLayer({ id: 'area-line', type: 'line', source: 'area', paint: { 'line-color': '#F6D35C', 'line-width': 1.5, 'line-opacity': 0.7, 'line-dasharray': [3, 3] } });
-      m.addLayer({ id: 'streets', type: 'line', source: 'streets', layout: { 'line-cap': 'round' },
-        paint: { 'line-color': '#F4F2EA', 'line-width': 2, 'line-opacity': 0.35, 'line-dasharray': [0.6, 2.2] } });
-      m.addLayer({ id: 'trail-glow', type: 'line', source: 'trail', layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': '#F6D35C', 'line-width': 14, 'line-opacity': 0.16, 'line-blur': 6 } });
-      m.addLayer({ id: 'trail', type: 'line', source: 'trail', layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': '#F6D35C', 'line-width': 4 } });
-      new maplibregl.Marker({ element: storePin(), anchor: 'bottom' }).setLngLat(STORE).addTo(m);
-      // território ao lado do cartão (computador) ou acima dele (celular)
+      for (const id of ['trail-car', 'trail-ana']) {
+        m.addSource(id, { type: 'geojson', data: line([]) });
+        m.addLayer({ id: `${id}-glow`, type: 'line', source: id, layout: { 'line-cap': 'round', 'line-join': 'round' },
+          paint: { 'line-color': '#F6D35C', 'line-width': 16, 'line-opacity': 0.15, 'line-blur': 6 } });
+        m.addLayer({ id, type: 'line', source: id, layout: { 'line-cap': 'round', 'line-join': 'round' },
+          paint: { 'line-color': '#F6D35C', 'line-width': 6 } });
+      }
+      add(new maplibregl.Marker({ element: storePin(), anchor: 'bottom' }).setLngLat(STORE));
+      // no celular o cartão fica embaixo: sobe um pouco o enquadramento para a orla aparecer acima dele
       const h = el.current?.clientHeight ?? 800, w = el.current?.clientWidth ?? 1200;
-      const side = w >= 1024;
-      m.fitBounds([[START[0] - HALF[0], START[1] - HALF[1]], [START[0] + HALF[0], START[1] + HALF[1]]],
-        { padding: side ? { top: 150, bottom: 70, left: Math.min(620, w * 0.45), right: 60 } : { top: 160, bottom: h * 0.58, left: 24, right: 24 }, duration: 0 });
+      if (w >= 1024) m.fitBounds(VIEW, { padding: { top: 110, bottom: 20, left: 20, right: 20 }, duration: 0 });
+      else m.fitBounds(VIEW_PHONE, { padding: { top: 130, bottom: h * 0.47, left: 10, right: 10 }, duration: 0 });
       m.once('idle', () => alive && start());
     });
 
-    return () => { alive = false; cancelAnimationFrame(raf); if (timer) clearTimeout(timer); pill.remove(); m.remove(); };
+    return () => { alive = false; cancelAnimationFrame(raf); if (timer) clearTimeout(timer); markers.forEach((mk) => mk.remove()); m.remove(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

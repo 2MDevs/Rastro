@@ -1,27 +1,35 @@
 import { useEffect, useMemo, useState } from 'react';
-import { at, coverageWalk, emptyGraph, link, P, WALKER } from './fieldStory';
+import { ANA, at, CAR, coverageWalk, emptyGraph, link, P, Story } from './fieldStory';
 
 /**
- * Ilustração animada (sem dados) enquanto o mapa real carrega, ou se ele não carregar:
- * a mesma história do mapa ao vivo, num bairro desenhado. A panfleteira anda e a cobertura sobe.
+ * Ilustração animada (sem dados) enquanto o mapa real carrega, ou se ele não carregar: a mesma cena do
+ * mapa ao vivo, desenhada. Bairro em cima, mar embaixo à direita, a Ana panfletando pelas ruas e o carro
+ * de som na avenida da praia, com a loja e os pontos onde cada percurso começou.
  */
-const W = 1600, H = 1000, COLS = 34, ROWS = 24;
-const M_PER_UNIT = 2;   // 1 unidade do desenho ≈ 2 metros
-const SPEED = 60;       // metros simulados por segundo (igual ao mapa ao vivo)
-// território: à direita do cartão no computador; acima do cartão no celular
-const AREA_SIDE = { x0: 830, y0: 230, x1: 1270, y1: 560 };
-const AREA_TOP = { x0: 610, y0: 180, x1: 990, y1: 425 };
+const W = 1600, H = 1000, COLS = 34, ROWS = 22;
+const M_PER_UNIT = 2;                  // 1 unidade do desenho ≈ 2 metros
+const SPEED = { ana: 45, car: 110 };   // metros simulados por segundo (iguais ao mapa ao vivo)
+const coast = (x: number) => 760 - 0.36 * x + 18 * Math.sin(x / 210); // linha da praia: terra acima, mar abaixo
+const avenue = (x: number) => coast(x) - 26;
 
-function build(AREA: typeof AREA_SIDE) {
+// onde a Ana panfleta e onde fica a loja: no computador à esquerda; no celular no meio (o cartão cobre o resto)
+const SIDE = { ana: { x0: 180, y0: 170, x1: 640, y1: 470 }, store: [760, 380] as P, car: [140, 1180] as [number, number] };
+const TOP = { ana: { x0: 600, y0: 190, x1: 900, y1: 380 }, store: [930, 300] as P, car: [560, 1060] as [number, number] };
+
+function build(L: typeof SIDE) {
   let seed = 11;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const xs = Array.from({ length: COLS + 1 }, (_, i) => i * (W / COLS) + (rnd() - 0.5) * 14);
-  const ys = Array.from({ length: ROWS + 1 }, (_, j) => j * (H / ROWS) + (rnd() - 0.5) * 12);
-  const pt = (i: number, j: number): P => [xs[i] + j * 1.6, ys[j] + i * 0.9];
+  const xs = Array.from({ length: COLS + 1 }, (_, i) => i * (W / COLS) + (rnd() - 0.5) * 16);
+  const ys = Array.from({ length: ROWS + 1 }, (_, j) => j * (H / ROWS) + (rnd() - 0.5) * 14);
+  const pt = (i: number, j: number): P => [xs[i] + j * 2.2, ys[j] + i * 1.1];
   const streets: string[] = [];
   for (let j = 0; j <= ROWS; j++) streets.push(`M${pt(0, j).join(' ')} L${pt(COLS, j).join(' ')}`);
   for (let i = 0; i <= COLS; i++) streets.push(`M${pt(i, 0).join(' ')} L${pt(i, ROWS).join(' ')}`);
-  const inside = (p: P) => p[0] >= AREA.x0 && p[0] <= AREA.x1 && p[1] >= AREA.y0 && p[1] <= AREA.y1;
+  const dist = (a: P, b: P) => Math.hypot(b[0] - a[0], b[1] - a[1]) * M_PER_UNIT;
+
+  // ruas da Ana: a grade dentro da área dela (e em terra)
+  const A = L.ana;
+  const inside = (p: P) => p[0] >= A.x0 && p[0] <= A.x1 && p[1] >= A.y0 && p[1] <= A.y1 && p[1] < coast(p[0]) - 40;
   const g = emptyGraph();
   for (let i = 0; i <= COLS; i++) for (let j = 0; j <= ROWS; j++) {
     const a = pt(i, j);
@@ -29,73 +37,105 @@ function build(AREA: typeof AREA_SIDE) {
     if (i < COLS && inside(pt(i + 1, j))) link(g, `${i},${j}`, a, `${i + 1},${j}`, pt(i + 1, j));
     if (j < ROWS && inside(pt(i, j + 1))) link(g, `${i},${j}`, a, `${i},${j + 1}`, pt(i, j + 1));
   }
-  // começa no meio da borda de baixo (longe dos cantos, a etiqueta não sai da tela no celular)
-  const goal: P = [(AREA.x0 + AREA.x1) / 2, AREA.y1];
-  const start = [...g.pos.keys()].sort((a, b) => Math.hypot(g.pos.get(a)![0] - goal[0], g.pos.get(a)![1] - goal[1]) - Math.hypot(g.pos.get(b)![0] - goal[0], g.pos.get(b)![1] - goal[1]))[0];
-  const story = coverageWalk(g, (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]) * M_PER_UNIT, start, { rnd })!;
-  const all = story.edges[story.edges.length - 1].map(([a, b]) => `M${a.join(' ')} L${b.join(' ')}`).join(' ');
-  return { streets, story, all, AREA };
+  const corner = [...g.pos.keys()].sort((a, b) => g.pos.get(a)![0] + g.pos.get(a)![1] - (g.pos.get(b)![0] + g.pos.get(b)![1]))[0];
+  const ana = coverageWalk(g, dist, corner, { rnd, maxMeters: 4500 })!;
+
+  // carro de som: a avenida da praia, de um ponto a outro
+  const cg = emptyGraph();
+  const [cx0, cx1] = L.car;
+  for (let x = cx0; x < cx1; x += 20) link(cg, `${x}`, [x, avenue(x)], `${x + 20}`, [x + 20, avenue(x + 20)]);
+  const car = coverageWalk(cg, dist, `${cx0}`, { rnd: () => 0 })!;
+
+  const land = `M-20 -20 H${W + 20} V${coast(W + 20)} ${Array.from({ length: 50 }, (_, k) => { const x = W + 20 - k * ((W + 40) / 49); return `L${x.toFixed(1)} ${coast(x).toFixed(1)}`; }).join(' ')} Z`;
+  const ave = `M${Array.from({ length: 50 }, (_, k) => { const x = -20 + k * ((W + 40) / 49); return `${x.toFixed(1)} ${avenue(x).toFixed(1)}`; }).join(' L')}`;
+  return { streets, land, ave, ana, car };
 }
 
-export default function StoryIllustration({ running, onStats }: { running: boolean; onStats?: (s: { km: number; coverage: number }) => void }) {
+function Pill({ p, who }: { p: P; who: { name: string; status: string; kind: 'person' | 'car' } }) {
+  const label = `${who.name}: ${who.status}`;
+  const w = 40 + label.length * 8.2;
+  return (
+    <g transform={`translate(${p[0]} ${p[1]})`}>
+      <circle r="16" fill="#F6D35C" fillOpacity=".2" />
+      <circle r="6" fill="#F6D35C" stroke="#0B0B0A" strokeWidth="3" />
+      <path d="M0 -7 V-16" stroke="#F6D35C" strokeWidth="2" />
+      <g transform="translate(-18 -50)">
+        <rect x="8" y="5" width={w} height="24" rx="12" fill="#F6D35C" />
+        <text x="44" y="22" fill="#151514" fontSize="13" fontWeight="700" fontFamily="Poppins, system-ui, sans-serif">{label}</text>
+        <circle cx="17" cy="17" r="17" fill="#F6D35C" stroke="#0B0B0A" strokeWidth="3" />
+        {who.kind === 'car'
+          ? <g transform="translate(5 5)" fill="none" stroke="#151514" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 16H3v-4l2-5h11l3 5h2v4h-2" /><circle cx="7.5" cy="16.5" r="2" /><circle cx="16.5" cy="16.5" r="2" /><path d="M9.5 16.5h5M5 12h14" /></g>
+          : <g transform="translate(5 5)" fill="#151514"><circle cx="12" cy="9" r="4.4" /><path d="M3.5 22c1.2-4.8 4.6-6.8 8.5-6.8s7.3 2 8.5 6.8" /></g>}
+      </g>
+    </g>
+  );
+}
+
+function Start({ p }: { p: P }) {
+  return (
+    <g transform={`translate(${p[0] - 12} ${p[1] - 12})`}>
+      <rect x="10" y="3" width="128" height="18" rx="9" fill="#F6D35C" />
+      <text x="30" y="16" fill="#151514" fontSize="11" fontWeight="700" fontFamily="Poppins, system-ui, sans-serif">Percurso iniciado</text>
+      <circle cx="12" cy="12" r="12" fill="#F6D35C" stroke="#0B0B0A" strokeWidth="2" />
+      <path d="M9 7l8 5-8 5z" fill="#151514" />
+    </g>
+  );
+}
+
+const pts = (s: P[]) => s.map((p) => p.join(',')).join(' ');
+
+export default function StoryIllustration({ running }: { running: boolean }) {
   const [wide] = useState(() => window.matchMedia?.('(min-width: 1024px)').matches ?? true);
-  const { streets, story, all, AREA } = useMemo(() => build(wide ? AREA_SIDE : AREA_TOP), [wide]);
-  const len = story.cum[story.cum.length - 1];
-  const [d, setD] = useState(() => (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? len : 0));
+  const L = wide ? SIDE : TOP;
+  const { streets, land, ave, ana, car } = useMemo(() => build(L), [L]);
+  const lens = { ana: ana.cum[ana.cum.length - 1], car: car.cum[car.cum.length - 1] };
+  const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const [t, setT] = useState(() => (still ? 1e9 : 0));
 
   useEffect(() => {
-    if (!running || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    if (!running || still) return;
     let raf = 0, t0 = performance.now(), last = 0;
+    const end = Math.max(lens.ana / SPEED.ana, lens.car / SPEED.car) + 3; // todos chegam, pausa e recomeça
     const tick = (now: number) => {
-      let dist = ((now - t0) / 1000) * SPEED;
-      if (dist > len + SPEED * 3.5) { t0 = now; dist = 0; } // coberto: pausa e recomeça
-      if (now - last > 33) { last = now; setD(Math.min(len, dist)); }
+      let s = (now - t0) / 1000;
+      if (s > end) { t0 = now; s = 0; }
+      if (now - last > 33) { last = now; setT(s); }
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [running, len]);
+  }, [running, still, lens.ana, lens.car]);
 
-  const s = at(story, d);
-  useEffect(() => { if (running) onStats?.({ km: d / 1000, coverage: s.coverage }); }, [d, running]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const [hx, hy] = s.head;
-  const label = `${WALKER.name} · panfletando`;
-  const pw = 52 + label.length * 7.6;
+  const a = at(ana, Math.min(lens.ana, t * SPEED.ana));
+  const c = at(car, Math.min(lens.car, t * SPEED.car));
+  const trail = (x: ReturnType<typeof at>) => (
+    <>
+      <polyline points={pts(x.trail)} stroke="#F6D35C" strokeOpacity=".15" strokeWidth="18" fill="none" strokeLinejoin="round" strokeLinecap="round" />
+      <polyline points={pts(x.trail)} stroke="#F6D35C" strokeWidth="7" fill="none" strokeLinejoin="round" strokeLinecap="round" />
+    </>
+  );
   return (
     <svg className="absolute inset-0 w-full h-full" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-      <rect width={W} height={H} fill="#1A1A18" />
-      <g stroke="#2A2925" strokeWidth="2" fill="none">{streets.map((p, k) => <path key={k} d={p} />)}</g>
-      <g stroke="#34332D" strokeWidth="7" fill="none" strokeLinecap="round">
-        <path d="M-40 760 C 400 700, 800 520, 1640 380" /><path d="M520 -40 C 560 300, 470 640, 600 1040" /><path d="M1180 -40 C 1120 400, 1260 700, 1200 1040" />
+      <defs><clipPath id="rs-land"><path d={land} /></clipPath></defs>
+      <rect width={W} height={H} fill="#141414" />
+      <path d={land} fill="#232322" />
+      <g clipPath="url(#rs-land)">
+        <g stroke="#333331" strokeWidth="3" fill="none">{streets.map((p, k) => <path key={k} d={p} />)}</g>
+        <path d={ave} stroke="#3E3E3B" strokeWidth="9" fill="none" />
       </g>
-      {/* território planejado */}
-      <rect x={AREA.x0 - 8} y={AREA.y0 - 8} width={AREA.x1 - AREA.x0 + 16} height={AREA.y1 - AREA.y0 + 16} fill="#F6D35C" fillOpacity=".06" stroke="#F6D35C" strokeOpacity=".7" strokeWidth="1.5" strokeDasharray="6 6" />
-      {/* a loja de onde o território parte */}
-      <g transform={`translate(${(AREA.x0 + AREA.x1) / 2} ${(AREA.y0 + AREA.y1) / 2 - 18})`}>
-        <rect x="-84" y="-34" width="176" height="30" rx="8" fill="#F4F2EA" />
-        <path d="M-60 -24l2-5h16l2 5M-59 -24v10h18v-10M-61 -24h22" stroke="#151514" strokeWidth="1.8" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-        <text x="-36" y="-14" fill="#151514" fontSize="13" fontWeight="600" fontFamily="Poppins, system-ui, sans-serif">Loja Copacabana</text>
-        <path d="M-7 -4 L0 4 L7 -4Z" fill="#F4F2EA" />
+      <text x={wide ? 470 : 640} y={wide ? 120 : 165} fill="#6E6E69" fontSize={wide ? 24 : 20} fontWeight="500" letterSpacing="1" fontFamily="Poppins, system-ui, sans-serif">RECREIO DOS BANDEIRANTES</text>
+      {trail(c)}
+      {trail(a)}
+      <Start p={car.path[0]} />
+      <Start p={ana.path[0]} />
+      {/* loja */}
+      <g transform={`translate(${L.store[0]} ${L.store[1]})`}>
+        <path d="M-8 -6 L0 6 L8 -6Z" fill="#F6D35C" />
+        <circle cy="-22" r="18" fill="#F6D35C" />
+        <g transform="translate(-10 -32) scale(.85)" fill="none" stroke="#151514" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M3 9l1.5-5h15L21 9" /><path d="M4 9v11h16V9" /><path d="M3 9h18" /><path d="M9 20v-6h6v6" /></g>
       </g>
-      <text x={AREA.x1 + 8} y={wide ? AREA.y0 - 20 : AREA.y1 + 32} textAnchor="end" fill="#F6D35C" fontSize="13" fontWeight="600" letterSpacing="1.5" fontFamily="Poppins, system-ui, sans-serif">TERRITÓRIO · SETOR 3</text>
-      {/* ruas a cobrir (tracejado) e o que já foi percorrido (amarelo) */}
-      <path d={all} stroke="#F4F2EA" strokeOpacity=".35" strokeWidth="2" strokeDasharray="1.5 6" strokeLinecap="round" fill="none" />
-      <polyline points={s.trail.map((p) => p.join(',')).join(' ')} stroke="#F6D35C" strokeOpacity=".18" strokeWidth="14" fill="none" strokeLinejoin="round" strokeLinecap="round" />
-      <polyline points={s.trail.map((p) => p.join(',')).join(' ')} stroke="#F6D35C" strokeWidth="4" fill="none" strokeLinejoin="round" strokeLinecap="round" />
-      {/* a panfleteira */}
-      <g transform={`translate(${hx} ${hy})`}>
-        <circle r="14" fill="#F6D35C" fillOpacity=".22" />
-        <circle r="6" fill="#F6D35C" stroke="#0B0B0A" strokeWidth="3" />
-        <path d="M0 -7 V-18" stroke="#F6D35C" strokeWidth="2" />
-        <g transform={`translate(${-pw / 2} -52)`}>
-          <rect width={pw} height="34" rx="17" fill="#F6D35C" />
-          <circle cx="17" cy="17" r="13" fill="#151514" />
-          <circle cx="17" cy="14" r="4.6" fill={WALKER.color} />
-          <path d="M8 26.5c1.4-4.3 4.8-5.8 9-5.8s7.6 1.5 9 5.8" fill={WALKER.color} />
-          <text x="37" y="22" fill="#151514" fontSize="14" fontWeight="600" fontFamily="Poppins, system-ui, sans-serif">{label}</text>
-        </g>
-      </g>
+      <Pill p={c.head} who={CAR} />
+      <Pill p={a.head} who={ANA} />
     </svg>
   );
 }

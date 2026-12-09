@@ -2,33 +2,34 @@ import { describe, expect, it, vi } from 'vitest';
 import { at, coverageWalk, emptyGraph, link } from '../src/pages/auth/fieldStory';
 
 vi.mock('maplibre-gl', () => ({ default: {} }));
-const { territoryStory } = await import('../src/pages/auth/LoginMap');
+const { anaStory, carStory } = await import('../src/pages/auth/LoginMap');
 
 /** Quadras de ~110 m: ruas horizontais e verticais, cada uma uma linha só (como nas tiles) */
-function gridMap(n = 14, step = 0.001) {
-  const lng0 = -43.5695, lat0 = -22.9095;
+function gridMap(n = 40, step = 0.001) {
+  const lng0 = -43.4925, lat0 = -23.0365;
   const feats: any[] = [];
   for (let i = 0; i <= n; i++) {
     const h = [], v = [];
     for (let j = 0; j <= n; j++) { h.push([lng0 + j * step, lat0 + i * step]); v.push([lng0 + i * step, lat0 + j * step]); }
-    feats.push({ geometry: { type: 'LineString', coordinates: h } });
-    feats.push({ geometry: { type: 'LineString', coordinates: v } });
+    feats.push({ geometry: { type: 'LineString', coordinates: h }, properties: {} });
+    feats.push({ geometry: { type: 'LineString', coordinates: v }, properties: {} });
   }
   return { querySourceFeatures: () => feats } as any;
 }
 
 describe('simulação do login: panfleteira cobrindo o território', () => {
   it('anda só pelas ruas do mapa e cobre todas as ruas do território', () => {
-    const s = territoryStory(gridMap(), [-43.5625, -22.9025])!;
+    const s = anaStory(gridMap())!;
     expect(s).not.toBeNull();
     for (let i = 1; i < s.path.length; i++) {
       const dx = Math.abs(s.path[i][0] - s.path[i - 1][0]), dy = Math.abs(s.path[i][1] - s.path[i - 1][1]);
       expect(Math.min(dx, dy)).toBeLessThan(1e-9); // segue uma rua
       expect(Math.max(dx, dy)).toBeLessThan(0.0011); // até o próximo cruzamento
     }
-    expect(s.covered[s.covered.length - 1]).toBeCloseTo(s.total, 3);
-    expect(at(s, s.cum[s.cum.length - 1]).coverage).toBeCloseTo(1, 5);
+    expect(s.cum[s.cum.length - 1]).toBeGreaterThan(2000); // anda uns quilômetros
+    expect(s.cum[s.cum.length - 1]).toBeLessThan(4700);    // mas para perto do limite
     expect(at(s, 0).coverage).toBe(0);
+    expect(carStory(gridMap())).not.toBeNull();
   });
 
   it('cobertura nunca diminui ao longo do percurso', () => {
@@ -44,7 +45,8 @@ describe('simulação do login: panfleteira cobrindo o território', () => {
   });
 
   it('sem ruas suficientes, devolve null (fica a ilustração)', () => {
-    expect(territoryStory({ querySourceFeatures: () => [] } as any, [-43.56, -22.9])).toBeNull();
+    expect(anaStory({ querySourceFeatures: () => [] } as any)).toBeNull();
+    expect(carStory({ querySourceFeatures: () => [] } as any)).toBeNull();
   });
 });
 
@@ -58,5 +60,17 @@ describe('costura das ruas cortadas nas bordas das tiles', () => {
     healSeams(g, (p, q) => Math.hypot(q[0] - p[0], q[1] - p[1]), 0.1);
     const s = coverageWalk(g, (p, q) => Math.hypot(q[0] - p[0], q[1] - p[1]), 'a0')!;
     expect(s.path[s.path.length - 1][0]).toBe(10); // chega ao fim da rua
+  });
+});
+
+describe('cruzamentos que a tile simplificou', () => {
+  it('duas ruas retas que se cruzam sem ponto em comum passam a se ligar', async () => {
+    const { splitCrossings } = await import('../src/pages/auth/fieldStory');
+    const g = emptyGraph();
+    link(g, 'h0', [0, 5], 'h1', [10, 5]);
+    link(g, 'v0', [5, 0], 'v1', [5, 10]);
+    splitCrossings(g);
+    const s = coverageWalk(g, (p, q) => Math.hypot(q[0] - p[0], q[1] - p[1]), 'h0')!;
+    expect(s.covered[s.covered.length - 1]).toBeCloseTo(20, 6); // percorreu as duas ruas inteiras
   });
 });

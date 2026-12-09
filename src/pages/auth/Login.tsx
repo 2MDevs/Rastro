@@ -4,12 +4,10 @@ import { ApiError, post } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { Logo } from '../../brand/Logo';
 import { Button, Checkbox, ErrorBox, Notice } from '../../components/ui';
-import { FLYERS_PER_KM } from './fieldStory';
 import StoryIllustration from './StoryIllustration';
 
 // O mapa (MapLibre) carrega depois do formulário, para a tela abrir rápido
 const LoginMap = lazy(() => import('./LoginMap'));
-const nf = new Intl.NumberFormat('pt-BR');
 
 
 /** Campo com nome visível acima (não some ao digitar) */
@@ -22,15 +20,6 @@ function Field({ label, icon, invalid, children }: { label: string; icon: React.
         {children}
       </div>
     </label>
-  );
-}
-
-function Stat({ value, unit, label, className = '' }: { value: string; unit?: string; label: string; className?: string }) {
-  return (
-    <div className={`rounded-xl border border-white/10 bg-[#141413]/70 backdrop-blur-md px-3 py-2 sm:px-4 sm:py-2.5 text-right ${className}`}>
-      <div className="text-[17px] sm:text-[22px] font-semibold leading-none text-white tabular-nums">{value}{unit && <span className="ml-1 text-[12px] sm:text-[13px] font-medium text-amarelo">{unit}</span>}</div>
-      <div className="mt-1 text-[10px] sm:text-[11px] uppercase tracking-[.08em] text-[#A8A497]">{label}</div>
-    </div>
   );
 }
 
@@ -68,8 +57,6 @@ export default function Login() {
   const [email, setEmail] = useState(saved?.email ?? '');
   const [password, setPassword] = useState('');
   const [show, setShow] = useState(false);
-  // números da simulação do fundo (ilustração e, quando carregar, o mapa ao vivo)
-  const [stats, setStats] = useState({ km: 0, coverage: 0 });
   const [liveMap, setLiveMap] = useState(false);
   // Login em dois passos: primeiro o e-mail (confere se o usuário existe), depois a senha
   const [identified, setIdentified] = useState(false);
@@ -164,30 +151,22 @@ export default function Login() {
   return (
     <div className="relative min-h-full flex flex-col bg-[#0B0B0A] text-[#F4F2EA] overflow-hidden" data-theme="dark">
       {/* Fundo: ilustração enquanto o mapa real carrega (e se ele não carregar) */}
-      <div className="absolute inset-0" aria-hidden="true"><StoryIllustration running={!liveMap} onStats={setStats} /></div>
-      <Suspense fallback={null}><LoginMap onReady={() => setLiveMap(true)} onStats={setStats} /></Suspense>
-      {/* Escurece as bordas e o rodapé para o cartão e o texto ficarem legíveis */}
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_35%,rgba(11,11,10,0)_0%,rgba(11,11,10,.35)_55%,rgba(11,11,10,.85)_100%)]" aria-hidden="true" />
+      <div className="absolute inset-0" aria-hidden="true"><StoryIllustration running={!liveMap} /></div>
+      <Suspense fallback={null}><LoginMap onReady={() => setLiveMap(true)} /></Suspense>
+      {/* No celular, escurece embaixo para o cartão; no computador o cartão fica sobre o mar, sem véu */}
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-2/3 lg:hidden bg-[linear-gradient(180deg,rgba(11,11,10,0)_0%,rgba(11,11,10,.75)_70%,#0B0B0A_100%)]" aria-hidden="true" />
-      <div className="pointer-events-none absolute inset-y-0 left-0 w-[680px] hidden lg:block bg-[linear-gradient(90deg,#0B0B0A_0%,rgba(11,11,10,.82)_55%,rgba(11,11,10,0)_100%)]" aria-hidden="true" />
 
-      {/* Topo: marca e legenda do mapa */}
-      <header className="relative z-10 flex flex-col sm:flex-row items-stretch sm:items-start justify-between gap-4 px-6 pt-[max(1.5rem,env(safe-area-inset-top))] lg:px-10 lg:pt-8">
-        <div>
-          <Logo height={28} className="text-white" />
-          <p className="hidden md:block mt-4 max-w-[300px] text-[15px] leading-snug text-[#D8D5CB]">Planeje o território, acompanhe o percurso de cada panfleteiro e veja quanto das ruas já foi coberto.</p>
-        </div>
-        {/* Números da simulação, contando junto com o mapa */}
-        <div className="grid grid-cols-3 sm:flex gap-2 sm:gap-3" aria-hidden="true">
-          <Stat value={stats.km.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} unit="km" label="percorridos" />
-          <Stat value={nf.format(Math.round(stats.km * FLYERS_PER_KM))} label="panfletos" />
-          <Stat value={String(Math.round(stats.coverage * 100))} unit="%" label="cobertura" />
+      {/* Marca no canto, como no desenho */}
+      <header className="relative z-10 px-4 pt-[max(1rem,env(safe-area-inset-top))] lg:px-6 lg:pt-6">
+        <div className="inline-flex flex-col rounded-xl bg-[#141413]/85 backdrop-blur-md px-4 py-3">
+          <span className="text-[13px] lg:text-[15px] text-[#D8D5CB]">Bem-vindo(a) ao</span>
+          <Logo height={40} tagline className="text-white mt-1" />
         </div>
       </header>
 
-      {/* Cartão de login: à esquerda no computador, com o mapa livre à direita (no celular vira uma folha presa embaixo) */}
-      <main className="relative z-10 mt-auto flex justify-center sm:px-6 sm:pb-10 lg:mt-0 lg:flex-1 lg:items-center lg:justify-start lg:px-10 lg:pb-12">
-        <div className="w-full sm:max-w-[440px] rounded-t-3xl sm:rounded-2xl border-t sm:border border-white/10 bg-[#141413]/75 backdrop-blur-xl shadow-[0_30px_80px_rgba(0,0,0,.55)] px-6 pt-7 pb-[max(1.75rem,env(safe-area-inset-bottom))] sm:p-8">
+      {/* Cartão de login: sobre o mar, embaixo à direita no computador (no celular vira uma folha presa embaixo) */}
+      <main className="relative z-10 mt-auto flex justify-center sm:px-6 sm:pb-10 lg:justify-end lg:px-[6vw] lg:pb-[8vh]">
+        <div className="w-full sm:max-w-[440px] rounded-t-3xl sm:rounded-2xl border-t sm:border border-white/10 lg:border-2 lg:border-[#2E2D29] bg-[#141413]/90 backdrop-blur-xl shadow-[0_30px_80px_rgba(0,0,0,.55)] px-6 pt-7 pb-[max(1.75rem,env(safe-area-inset-bottom))] sm:p-8">
           <h1 className="text-[26px] sm:text-[28px] leading-[1.15] font-semibold tracking-[-0.01em] text-white">{title}</h1>
 
           {step === 'login' && (
