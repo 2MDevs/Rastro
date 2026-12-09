@@ -210,7 +210,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       </div>
     </div>
   ) : null;
-  const fullBleed = loc.pathname === '/mapa';
+  // Mapa e painel da Matriz (mapa em tela cheia) ocupam a área toda, sem margens
+  const fullBleed = loc.pathname === '/mapa' || (loc.pathname === '/' && matrix && !view);
 
   const sidebar = (onNavigate?: () => void) => (
     <div className="flex flex-col h-full">

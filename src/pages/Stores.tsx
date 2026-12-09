@@ -1,7 +1,7 @@
 import { FormEvent, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { Plus, Store as StoreIcon, MapPin, Pencil, Crosshair, LayoutDashboard, LocateFixed, Loader2 } from 'lucide-react';
-import { ApiError, post, put } from '../lib/api';
+import { ApiError, patch, post, put } from '../lib/api';
 import { parseCoords } from '../lib/coords';
 import { useAuth } from '../lib/auth';
 import { relative } from '../lib/format';
@@ -62,7 +62,7 @@ export default function Stores() {
   );
 }
 
-function StoreForm({ store, onClose, onSaved }: { store: Store | null; onClose: () => void; onSaved: (created?: Store) => void }) {
+export function StoreForm({ store, onClose, onSaved }: { store: Store | null; onClose: () => void; onSaved: (created?: Store) => void }) {
   const toast = useToast();
   const [code, setCode] = useState(store?.code ?? '');
   const [name, setName] = useState(store?.name ?? '');

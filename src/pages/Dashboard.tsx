@@ -10,8 +10,15 @@ import { Badge, Button, Card, EmptyState, ErrorBox, PageHeader, Spinner, Stat, T
 import { PeriodFilter, StoreSelect, defaultPeriod, useStores } from '../components/filters';
 import { MapView, MapFeature } from '../components/map/MapView';
 import type { SessionInfo } from '../lib/types';
+import FranchisorMap from './FranchisorMap';
 
+/** Matriz (franqueadora) abre no mapa com todas as lojas; loja e gerentes continuam no painel de números */
 export default function Dashboard() {
+  const { user } = useAuth();
+  return user?.stores === 'ALL' ? <FranchisorMap /> : <StoreDashboard />;
+}
+
+function StoreDashboard() {
   const { user, can } = useAuth();
   const navigate = useNavigate();
   const matrix = can('matrix.view');
