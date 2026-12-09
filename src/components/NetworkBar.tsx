@@ -1,5 +1,5 @@
 import { ReactNode, useEffect, useRef, useState } from 'react';
-import { Store as StoreIcon, Route as RouteIcon, Megaphone, Radio, Target, Flag, Footprints, Settings, Check } from 'lucide-react';
+import { Store as StoreIcon, Route as RouteIcon, Megaphone, Radio, Target, Flag, Footprints, Settings, Check, ListFilter } from 'lucide-react';
 import { distance, num, pct } from '../lib/format';
 import { cx } from './ui';
 
@@ -63,7 +63,7 @@ function Ring({ value, color, children }: { value: number | null; color: string;
   );
 }
 
-export function NetworkBar({ config, onConfig, data }: { config: BarConfig; onConfig: (c: BarConfig) => void; data: Data }) {
+export function NetworkBar({ config, onConfig, data, onFilter, filterActive }: { config: BarConfig; onConfig: (c: BarConfig) => void; data: Data; onFilter?: () => void; filterActive?: boolean }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -99,6 +99,14 @@ export function NetworkBar({ config, onConfig, data }: { config: BarConfig; onCo
           );
         })}
       </div>
+        {/* Filtragem do mapa: botão separado, à esquerda da barra; invisível até o mouse passar (fica visível com filtro ativo) */}
+        {onFilter && (
+          <button type="button" onClick={onFilter} aria-label="Filtragem do mapa" title="Filtragem do mapa"
+            className={cx('rs-gear absolute right-full top-[calc(0.5rem+env(safe-area-inset-top))] mr-5 h-10 rounded-full bg-[#0B0B0A] text-white shadow-xl flex items-center gap-2 pl-3 pr-4 text-sm font-medium whitespace-nowrap', filterActive && 'is-open')}>
+            <ListFilter className="size-[18px]" /><span className="hidden sm:inline">Filtragem</span>
+            {filterActive && <span className="size-2 rounded-full bg-amarelo" />}
+          </button>
+        )}
         {/* Configuração: botão separado, ao lado da barra; invisível até o mouse passar no lugar dele */}
         <button type="button" onClick={() => setOpen((v) => !v)} aria-label="Configurar indicadores e filtros" title="Configurar indicadores e filtros"
           className={cx('rs-gear absolute left-full top-[calc(0.5rem+env(safe-area-inset-top))] ml-5 size-10 rounded-full bg-[#0B0B0A] text-white shadow-xl flex items-center justify-center', open && 'is-open')}>

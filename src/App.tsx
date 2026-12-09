@@ -26,6 +26,7 @@ const Audit = lazy(() => import('./pages/Audit'));
 const System = lazy(() => import('./pages/System'));
 const Integration = lazy(() => import('./pages/Integration'));
 const Account = lazy(() => import('./pages/Account'));
+const MapFilterSettings = lazy(() => import('./pages/MapFilterSettings'));
 const Field = lazy(() => import('./pages/Field'));
 
 function Guard({ cap, children }: { cap?: Capability; children: ReactNode }) {
@@ -121,6 +122,7 @@ export default function App() {
           <Route path="/sistema" element={<Guard cap="system.view"><System /></Guard>} />
           <Route path="/integracao" element={<Guard cap="integration.manage"><Integration /></Guard>} />
           <Route path="/conta" element={<Account />} />
+          <Route path="/filtragem" element={<Guard cap="matrix.view"><MapFilterSettings /></Guard>} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>
