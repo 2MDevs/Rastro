@@ -5,10 +5,11 @@ import { get, qs } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useLoad } from '../lib/useLoad';
 import { useRealtime } from '../lib/events';
-import { distance, num, pct, relative } from '../lib/format';
+import { daysAgo, distance, num, pct, relative, today } from '../lib/format';
+import { NetworkBar, loadBarConfig } from '../components/NetworkBar';
 import type { Area, LatLng, SessionInfo } from '../lib/types';
 import { MapView, MapFeature } from '../components/map/MapView';
-import { defaultPeriod, invalidateStores, useStores } from '../components/filters';
+import { invalidateStores, useStores } from '../components/filters';
 import { cx } from '../components/ui';
 import { StoreForm } from './Stores';
 
@@ -30,7 +31,8 @@ function Reveal({ children }: { children: React.ReactNode }) {
 export default function FranchisorMap() {
   const { can } = useAuth();
   const navigate = useNavigate();
-  const [period] = useState(defaultPeriod());
+  const [bar, setBar] = useState(loadBarConfig);
+  const period = useMemo(() => ({ from: daysAgo(bar.days - 1), to: today() }), [bar.days]);
   const [showAreas, setShowAreas] = useState(() => { try { return localStorage.getItem(AREAS_KEY) === '1'; } catch { return false; } });
   const [creating, setCreating] = useState(false);
   const [liveOpen, setLiveOpen] = useState(false);
@@ -98,29 +100,19 @@ export default function FranchisorMap() {
     <div className="relative h-full">
       <MapView className="absolute inset-0" stores={mapStores} live={liveFeatures} areas={areaFeatures} liveLabels
         visible={{ areas: showAreas, streets: false, routes: false, pois: false }}
-        fitKey={`${fitKey}-${located}`} fitPadding={fitPadding} fitZoomOut={1} navigation={false} focus={focus} storeTooltip={tooltip}
+        fitKey={`${fitKey}-${located}`} fitPadding={fitPadding} fitZoomOut={window.innerWidth < 640 ? 0.3 : 1} navigation={false} focus={focus} storeTooltip={tooltip}
         onSelect={(s) => {
           if (s?.kind === 'store' || s?.kind === 'area') navigate(`/unidades/${s.kind === 'store' ? s.props.id : s.props.storeId}`);
           else if (s?.kind === 'live') navigate(`/percursos/${s.props.sessionId}`);
         }} />
 
-      {/* Resumo da rede */}
-      <div className="absolute left-[4.25rem] top-[calc(0.75rem+env(safe-area-inset-top))] right-3 sm:right-auto z-10 pointer-events-none">
-        <div className="pointer-events-auto inline-flex flex-col rounded-2xl border border-line bg-panel/80 backdrop-blur-md shadow-lg px-4 py-2.5 max-w-full">
-          <div className="text-[11px] uppercase tracking-wide text-ink-3">Painel Matriz{d ? ` · ${d.period.label}` : ''}</div>
-          <div className="flex flex-wrap gap-x-5 gap-y-1 mt-1">
-            <Kpi label="Lojas" value={num(stores.length)} />
-            <Kpi label="Em campo agora" value={num(live.data?.length ?? 0)} accent={!!live.data?.length} />
-            <Kpi label="Km rodados" value={t ? distance(t.distanceM) : '—'} />
-            <Kpi label="Cobertura" value={t ? (t.coverage.percent === null ? '—' : pct(t.coverage.percent)) : '—'} />
-          </div>
-          {missing > 0 && (
-            <Link to="/unidades" className="mt-2 inline-flex items-center gap-1 text-xs text-warn hover:underline">
-              <MapPin className="size-3.5" /> {missing} loja(s) sem localização no mapa
-            </Link>
-          )}
-        </div>
-      </div>
+      {/* Indicadores da rede: barra pequena no topo; o botão de configuração escolhe período e indicadores */}
+      <NetworkBar config={bar} onConfig={setBar} data={{ totals: t, stores: stores.length, live: live.data?.length ?? 0, leaflets: t?.leafletsDelivered ?? null }} />
+      {missing > 0 && (
+        <Link to="/unidades" className="absolute left-[4.25rem] top-[calc(0.75rem+env(safe-area-inset-top))] z-10 hidden md:inline-flex items-center gap-1.5 h-11 rounded-full border border-line bg-panel/80 backdrop-blur-md shadow-lg px-3 text-xs text-warn hover:underline">
+          <MapPin className="size-3.5" /> {missing} loja(s) sem localização
+        </Link>
+      )}
 
       {/* Botões do mapa (abaixo do zoom) */}
       <div className="absolute right-3 top-[calc(4.5rem+env(safe-area-inset-top))] max-sm:top-[calc(9rem+env(safe-area-inset-top))] z-10 flex flex-col items-end gap-2 pointer-events-none">
@@ -173,15 +165,6 @@ export default function FranchisorMap() {
 
       {creating && <StoreForm store={null} onClose={() => setCreating(false)}
         onSaved={(created) => { invalidateStores(); reloadStores(); setCreating(false); if (created) navigate(`/unidades/${created.id}`); }} />}
-    </div>
-  );
-}
-
-function Kpi({ label, value, accent }: { label: string; value: React.ReactNode; accent?: boolean }) {
-  return (
-    <div>
-      <div className={cx('text-lg font-semibold tabular leading-tight', accent ? 'text-[#2563EB]' : 'text-ink')}>{value}</div>
-      <div className="text-[11px] text-ink-3">{label}</div>
     </div>
   );
 }

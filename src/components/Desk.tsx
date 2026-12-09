@@ -134,7 +134,7 @@ export function Desk({ items, admin, account, scope, tray, children }: {
       <Suspense fallback={null}><FranchisorMap /></Suspense>
 
       {/* Logo: só o símbolo; o nome abre para o lado ao passar o mouse */}
-      <div className="group absolute left-3 top-[calc(0.75rem+env(safe-area-inset-top))] z-20 flex items-center h-11 rounded-full border border-line bg-panel/80 backdrop-blur-md shadow-lg pl-2.5 pr-2.5 hover:pr-4 transition-all">
+      <div className="group absolute left-3 top-[calc(0.75rem+env(safe-area-inset-top))] max-sm:top-[calc(4.25rem+env(safe-area-inset-top))] z-20 flex items-center h-11 rounded-full border border-line bg-panel/80 backdrop-blur-md shadow-lg pl-2.5 pr-2.5 hover:pr-4 transition-all">
         <Symbol size={24} />
         <span className="max-w-0 overflow-hidden whitespace-nowrap font-bold tracking-[0.18em] text-sm text-ink transition-all duration-300 group-hover:max-w-40 group-hover:ml-2.5">
           RASTRO <span className="font-normal tracking-normal text-ink-3 text-xs">· {scope}</span>
@@ -142,7 +142,7 @@ export function Desk({ items, admin, account, scope, tray, children }: {
       </div>
 
       {/* Conexão, avisos e tema */}
-      <div className="absolute right-3 top-[calc(0.75rem+env(safe-area-inset-top))] z-20 flex items-center gap-1 rounded-full border border-line bg-panel/80 backdrop-blur-md shadow-lg px-1.5 h-11">{tray}</div>
+      <div className="absolute right-3 top-[calc(0.75rem+env(safe-area-inset-top))] max-sm:top-[calc(4.25rem+env(safe-area-inset-top))] z-20 flex items-center gap-1 rounded-full border border-line bg-panel/80 backdrop-blur-md shadow-lg px-1.5 h-11">{tray}</div>
 
       {st.open && (
         <div role="dialog" aria-label="Janela" style={frame}
