@@ -42,7 +42,7 @@ export function sessionState(r: any, staleMinutes: number): keyof typeof SESSION
   return r.status;
 }
 
-const SESSION_SQL = `
+export const SESSION_SQL = `
   SELECT t.*, u.name AS user_name, c.name AS campaign_name, s.name AS store_name, s.code AS store_code,
          d.name AS device_name, d.kind AS device_kind
     FROM tracking_sessions t

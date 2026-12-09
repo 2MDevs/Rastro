@@ -90,7 +90,7 @@ public class MainActivity extends Activity {
         setContentView(web);
 
         if (savedInstanceState != null) web.restoreState(savedInstanceState);
-        else web.loadUrl(BuildConfig.BASE_URL + "/campo");
+        else web.loadUrl(BuildConfig.BASE_URL + "/c"); // tela de nome + código da loja (sem login)
         requestNeededPermissions();
     }
 
@@ -158,7 +158,11 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public boolean start(String sessionId) {
+        public boolean start(String sessionId) { return startUntil(sessionId, 0); }
+
+        /** Liga o GPS até o vencimento do código da loja (milissegundos desde 1970; 0 = sem limite local) */
+        @JavascriptInterface
+        public boolean startUntil(String sessionId, double expiresAtMs) {
             if (sessionId == null || sessionId.isEmpty()) return false;
             if (!hasLocationPermission()) {
                 runOnUiThread(MainActivity.this::requestNeededPermissions);
@@ -166,7 +170,8 @@ public class MainActivity extends Activity {
             }
             Intent i = new Intent(MainActivity.this, TrackingService.class)
                     .setAction(TrackingService.ACTION_START)
-                    .putExtra(TrackingService.EXTRA_SESSION, sessionId);
+                    .putExtra(TrackingService.EXTRA_SESSION, sessionId)
+                    .putExtra(TrackingService.EXTRA_EXPIRES, (long) expiresAtMs);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(i); else startService(i);
             return true;
         }
@@ -196,6 +201,7 @@ public class MainActivity extends Activity {
                         .put("accuracy", p.getFloat("lastAccuracy", -1f))
                         .put("lastSyncAt", p.getLong("lastSyncAt", 0))
                         .put("lastError", p.getString("lastError", ""))
+                        .put("ended", p.getBoolean("ended", false))
                         .put("permission", hasLocationPermission())
                         .put("gpsEnabled", lm != null && lm.isProviderEnabled(LocationManager.GPS_PROVIDER))
                         .put("batteryOptimized", pm != null && !pm.isIgnoringBatteryOptimizations(getPackageName()))

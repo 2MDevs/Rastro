@@ -1,8 +1,8 @@
 import { beforeAll, describe, it, expect } from 'vitest';
-import { app, completeSetup, createStore, createUser, login, pool, request, resetDb } from './helpers';
+import { app, completeSetup, createStore, createUser, login, pool, request, resetDb, PASSWORD } from './helpers';
 
 let lojaA: string, lojaB: string;
-let admin: any, gerenteA: any, gerenteB: any, divulgadorA: any, coord: any;
+let admin: any, gerenteA: any, gerenteB: any, coord: any, divulgadorEmail: string;
 let campB: string;
 
 beforeAll(async () => {
@@ -14,7 +14,7 @@ beforeAll(async () => {
   coord = await login((await createUser('COORDINATOR')).email);
   gerenteA = await login((await createUser('STORE_MANAGER', { stores: [lojaA] })).email);
   gerenteB = await login((await createUser('STORE_MANAGER', { stores: [lojaB] })).email);
-  divulgadorA = await login((await createUser('PROMOTER', { stores: [lojaA] })).email);
+  divulgadorEmail = (await createUser('PROMOTER', { stores: [lojaA] })).email;
   const c = await gerenteB.post('/api/campaigns').send({ storeId: lojaB, name: 'Campanha da B' });
   campB = c.body.id;
 });
@@ -59,22 +59,24 @@ describe('permissões por perfil', () => {
     expect((await admin.get('/api/integration/settings')).status).toBe(403);
     expect((await admin.post('/api/system-update').send({ password: 'x' })).status).toBe(403);
   });
-  it('divulgador não vê campanhas em que não é responsável', async () => {
-    await gerenteA.post('/api/campaigns').send({ storeId: lojaA, name: 'Sem divulgador' });
-    const r = await divulgadorA.get('/api/campaigns');
-    expect(r.body).toEqual([]);
-    expect((await divulgadorA.post('/api/campaigns').send({ storeId: lojaA, name: 'x' })).status).toBe(403);
+  it('divulgador não entra mais com e-mail e senha (só pelo código da loja)', async () => {
+    const r = await request(app).post('/api/auth/login').send({ email: divulgadorEmail, password: PASSWORD });
+    expect(r.status).toBe(403);
+    expect(r.body.code).toBe('PROMOTER_NO_LOGIN');
+    expect((await request(app).post('/api/auth/check-email').send({ email: divulgadorEmail })).status).toBe(403);
   });
   it('ninguém atribui perfil acima do próprio', async () => {
     const r = await admin.post('/api/users').send({ name: 'Novo Dev', email: 'novo.dev@teste.local', role: 'DEVELOPER' });
     expect(r.status).toBe(403);
   });
-  it('gerente e divulgador precisam de loja', async () => {
-    const r = await admin.post('/api/users').send({ name: 'Sem Loja', email: 'semloja@teste.local', role: 'PROMOTER', storeIds: [] });
+  it('gerente precisa de loja e não se cria mais conta de divulgador', async () => {
+    const r = await admin.post('/api/users').send({ name: 'Sem Loja', email: 'semloja@teste.local', role: 'STORE_MANAGER', storeIds: [] });
     expect(r.status).toBe(400);
+    const d = await admin.post('/api/users').send({ name: 'Divulgador', email: 'div.x@teste.local', role: 'PROMOTER', storeIds: [lojaA] });
+    expect(d.status).toBe(400);
   });
   it('criar usuário envia link para criar a senha (sem senha definida por terceiros)', async () => {
-    const r = await admin.post('/api/users').send({ name: 'Divulgador Novo', email: 'div.novo@teste.local', role: 'PROMOTER', storeIds: [lojaA] });
+    const r = await admin.post('/api/users').send({ name: 'Gerente Novo', email: 'div.novo@teste.local', role: 'STORE_MANAGER', storeIds: [lojaA] });
     expect(r.status).toBe(201);
     expect(r.body.inviteSent).toBe(true);
     const { rows } = await pool.query(`SELECT password_hash FROM users WHERE email = 'div.novo@teste.local'`);
@@ -197,8 +199,7 @@ describe('localização da loja pelo GPS', () => {
     const sem = await gerenteA.put(`/api/stores/${lojaA}/location`).send({ lat: -22.91, lng: -43.17, accuracyM: 10, capturedAt: now() });
     expect(sem.status).toBe(400);
   });
-  it('gerente não registra localização de outra loja e divulgador não registra', async () => {
+  it('gerente não registra localização de outra loja', async () => {
     expect((await gerenteA.put(`/api/stores/${lojaB}/location`).send({ lat: -22.9, lng: -43.1, accuracyM: 10, capturedAt: now(), insideStore: true })).status).toBe(404);
-    expect((await divulgadorA.put(`/api/stores/${lojaA}/location`).send({ lat: -22.9, lng: -43.1, accuracyM: 10, capturedAt: now(), insideStore: true })).status).toBe(403);
   });
 });

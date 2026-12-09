@@ -1,70 +1,59 @@
-# Guia do divulgador: rastrear o percurso com o app Traccar Client
+# Guia do divulgador: link da loja e código
 
-O **Traccar Client** é um aplicativo **gratuito** para **iPhone e Android**. Ele manda a localização do celular para o RASTRO **com a tela apagada e o celular no bolso**. O RASTRO só guarda as posições **entre "Iniciar percurso" e "Finalizar percurso"**. Fora disso, o que o app enviar é descartado sem ser gravado.
+O divulgador **não tem login**. A loja manda **um link** (sempre o mesmo para a loja) e, no dia, **um código de 6 números**. Com **nome + código**, o percurso começa. Ele termina quando o divulgador toca em **Finalizar percurso**, quando a loja finaliza ou quando o **código vence**. Depois disso nada mais é registrado e o celular volta para a tela de nome e código.
 
-## 1. Instale o app
+## Para o gerente da loja
 
-- iPhone: [Traccar Client na App Store](https://apps.apple.com/app/traccar-client/id843156974)
-- Android: [Traccar Client na Play Store](https://play.google.com/store/apps/details?id=org.traccar.client)
+1. No **Painel da loja**, quadro **Divulgadores: link e código**, toque em **Gerar código**.
+2. Escolha a **campanha** (só aparecem campanhas ativas) e **por quanto tempo vale** (1 a 12 horas, padrão 8).
+3. Toque em **Enviar pelo WhatsApp**: vai o link da loja e o código. O mesmo código serve para a equipe toda; cada um digita o próprio nome.
+4. No mesmo quadro aparece quem está em percurso agora (posições, última posição, bateria no iPhone), com o botão **Finalizar**. O **X** ao lado do código cancela o código e finaliza quem estiver usando.
 
-É gratuito e não pede cadastro nem conta.
+Lojas sem gerente: a Matriz abre o Painel da loja e faz o mesmo.
 
-## 2. Pegue o seu identificador no RASTRO
+## Android: app do RASTRO
 
-1. Entre no RASTRO pelo navegador do celular e abra o **Modo campo**.
-2. Toque em **Configurar Traccar Client**.
-3. Aparecem dois dados com o botão **Copiar**:
-   - **Identificador do dispositivo** (12 letras e números, por exemplo `K7M2Q9XA3BHP`)
-   - **URL do servidor**: `https://rastro.gestaohummm.com.br/api/gps/osmand`
+1. Abra o link da loja no celular e toque em **Baixar o app do RASTRO**. Abra o arquivo `rastro.apk` e toque em **Instalar** (se pedir, ative **Permitir desta fonte**).
+2. Abra o app. Ele só tem uma tela: **seu nome** e **código da loja**.
+3. Permita a **localização "o tempo todo"** e as **notificações**. Se aparecer o aviso de bateria, toque em **Permitir uso sem restrição de bateria**.
+4. Pode apagar a tela e guardar o celular. Para terminar, abra o app e toque em **Finalizar percurso**.
 
-O identificador funciona como uma senha do seu celular. Ele só aparece uma vez. Se perder ou trocar de celular, toque em **Gerar novo identificador** (o antigo para de funcionar).
+Quem tinha a versão antiga do app (com e-mail e senha) precisa **baixar e instalar de novo** pelo link da loja.
 
-A gestão também pode cadastrar o app por você em **Dispositivos › Aparelhos de rastreamento › Cadastrar aparelho** e passar o identificador.
+## iPhone: app gratuito Traccar Client
 
-## 3. Configure o app
+O Traccar Client é gratuito e **não pede cadastro nem conta**.
 
-Abra o Traccar Client e preencha (os nomes podem aparecer em inglês):
+1. Instale o **Traccar Client** na App Store: <https://apps.apple.com/app/traccar-client/id843156974>
+2. Abra o **link da loja no Safari**, digite **seu nome** e o **código da loja** e toque em **Começar percurso**.
+3. Na primeira vez, toque em **Configurar o Traccar Client**. O botão abre o app já preenchido (endereço do servidor, identificador do celular e as configurações recomendadas). Funciona no Traccar Client 9.6 ou mais novo. Se não abrir, a página mostra os dois dados para preencher à mão.
+4. No Traccar Client, permita a localização **"Sempre"** e **ligue o rastreamento**.
+5. Para terminar, volte à página do link e toque em **Finalizar percurso**. Depois pode desligar o rastreamento no app.
 
-| Campo no app | O que colocar |
-| --- | --- |
-| Identificador do dispositivo (Device identifier) | o identificador que o RASTRO mostrou |
-| URL do servidor (Server URL) | `https://rastro.gestaohummm.com.br/api/gps/osmand` |
-| Precisão da localização (Location accuracy) | **A mais alta (Highest)** |
-| Distância (Distance) | **10** metros |
-| Intervalo (Interval) | **10** segundos |
-| Ângulo (Angle) | **30** graus |
-| Heartbeat parado (Stationary heartbeat) | **60** segundos (ou o padrão) |
-| Armazenamento offline (Offline buffering) | **Ligado** (guarda as posições sem internet e manda depois) |
-| Wake lock (só Android) | **Ligado** durante o trabalho |
+Nos outros dias: abra o link, digite nome e o código novo. Não precisa configurar o app de novo (o Safari lembra o identificador deste iPhone). Se limpar os dados do Safari, a página pede para configurar de novo.
 
-Permissões que o app vai pedir:
-
-- **Localização: "Sempre"** (no iPhone, "Sempre"; no Android, "Permitir o tempo todo") e **localização precisa** ligada.
-- **Atividade física / Movimento**: permita (o app usa para saber se você está andando).
-- **Android**: em Configurações › Apps › Traccar Client › Bateria, escolha **Sem restrições**. Em Xiaomi, Samsung, Motorola e outros, veja também o site [dontkillmyapp.com](https://dontkillmyapp.com) para o seu modelo.
-- **iPhone**: em Ajustes › Traccar Client, deixe **Atualização em segundo plano** ligada.
-
-## 4. No dia da panfletagem
-
-1. No Traccar Client, **ligue o rastreamento** (botão de rastreamento contínuo).
-2. No RASTRO, abra o **Modo campo**, escolha **Rastrear com: Traccar Client** e toque em **Iniciar percurso** na campanha. A gestão da loja também pode iniciar o percurso por você na tela da campanha.
-3. Pode apagar a tela e guardar o celular. **Não feche o Traccar Client pela lista de apps abertos** (no iPhone isso para o envio).
-4. Ao terminar, toque em **Finalizar percurso** no RASTRO. Depois, pode desligar o rastreamento no app.
-
-O Modo campo mostra a **última posição recebida**, quantas posições já entraram e a **bateria do celular**. Se ficar alguns minutos sem receber nada, aparece um aviso.
+Configurações recomendadas (já vão no botão): precisão **mais alta (Highest)**, distância **10 m**, intervalo **10 s**, ângulo **30°**, armazenamento offline **ligado**.
 
 ## Dicas de bateria
 
-- Saia com a bateria acima de 60%. O gasto varia bastante de um celular para outro: faça um teste de 1 hora antes do primeiro dia e veja na tela do RASTRO quanto caiu.
-- Desligue o rastreamento no Traccar Client quando não estiver trabalhando. O RASTRO não grava fora do percurso, mas o app continua gastando bateria se ficar ligado.
-- Brilho de tela baixo e celular no bolso ajudam mais do que mexer nas configurações do app.
-- Se a bateria estiver baixa, mude **Precisão** para **Alta (High)** e **Distância** para **20 m**: o percurso fica um pouco menos detalhado, mas gasta menos.
+- Saia com a bateria acima de 60%. O gasto varia de um celular para outro: faça um teste de 1 hora antes do primeiro dia.
+- No iPhone, desligue o rastreamento no Traccar Client quando terminar. O RASTRO não grava fora do percurso, mas o app continua gastando bateria se ficar ligado.
+- No Android, o app para o GPS sozinho quando o percurso termina.
+- Brilho baixo e celular no bolso ajudam mais do que mexer nas configurações.
 
 ## Problemas comuns
 
 | O que acontece | O que fazer |
 | --- | --- |
-| O Modo campo diz "O app ainda não falou com o RASTRO" | Confira o identificador (o final aparece na tela) e a URL, e se o rastreamento está ligado no app. |
-| "Sem posições recentes" durante o percurso | Abra o Traccar Client: rastreamento ligado? localização "Sempre"? tem internet? Sem internet as posições chegam depois, sozinhas. |
-| Parado num lugar, poucas posições | É normal: parado, o app manda menos posições para economizar bateria. Ao voltar a andar, ele volta a mandar. |
-| Troquei de celular | No Modo campo, toque em **Gerar novo identificador** e configure o app no celular novo. |
+| "Código inválido ou vencido" | Peça o código do dia para a loja. Códigos vencem no horário que a loja escolheu. |
+| O app voltou para a tela do código | O código venceu ou a loja finalizou o percurso. Peça um código novo. |
+| "Sem posições recentes" | Confira se a localização está ligada e liberada "o tempo todo"/"Sempre" e se há internet. Sem internet, as posições chegam depois. No iPhone, confira se o rastreamento está ligado no Traccar Client. |
+| Parado num lugar, poucas posições | Normal: parado, o celular manda menos posições para economizar bateria. |
+
+## Detalhes técnicos
+
+- Link da loja: `https://rastro.gestaohummm.com.br/l/<código-da-loja>`. Tela do app Android: `/c`.
+- API sem login: `POST /api/field/redeem` (nome + código), `GET /api/field/me`, `POST /api/field/points` (app Android), `POST /api/field/finish`. O acesso fica num cookie (`rastro_campo`) que vale até 1 hora depois do vencimento, para o app mandar o que ficou guardado sem internet. Pontos capturados depois do fim são descartados.
+- Gestão: `GET/POST /api/field-codes`, `POST /api/field-codes/{id}/revoke`, `POST /api/field-codes/passes/{id}/end`.
+- iPhone: as posições chegam pelo Traccar Client em `/api/gps/osmand` e entram no percurso aberto pelo código (ver [integracao-gps.md](integracao-gps.md)). Link de configuração: `org.traccar.client://config?url=...&id=...&accuracy=highest&distance=10&interval=10&buffer=true`.
+- Cada nome vira um divulgador da loja (perfil Divulgador, sem e-mail e sem senha). O mesmo nome na mesma loja é a mesma pessoa nos relatórios.

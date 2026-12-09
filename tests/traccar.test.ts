@@ -56,10 +56,10 @@ describe('Traccar Client no RASTRO', () => {
     await completeSetup();
     loja = await createStore('T', base);
     gerente = await login((await createUser('STORE_MANAGER', { stores: [loja] })).email);
-    const d = await createUser('PROMOTER', { stores: [loja] });
+    const d = await createUser('STORE_MANAGER', { stores: [loja] });
     divId = d.id;
     div = await login(d.email);
-    outro = await login((await createUser('PROMOTER', { stores: [loja] })).email);
+    outro = await login((await createUser('STORE_MANAGER', { stores: [loja] })).email);
     const area = await gerente.post('/api/territory/areas').send({ storeId: loja, name: 'Raio', kind: 'RADIUS', radiusM: 800 });
     const c = await gerente.post('/api/campaigns').send({ storeId: loja, name: 'Panfletagem', areaId: area.body.id, assigneeIds: [divId] });
     camp = c.body.id;
@@ -139,9 +139,11 @@ describe('Traccar Client no RASTRO', () => {
     expect(await pointsOf(sid)).toBe(3);
   });
 
-  it('a gestão inicia o percurso pelo divulgador; divulgador não usa essa opção', async () => {
-    const no = await outro.post('/api/tracking/sessions/start-for').send({ campaignId: camp, trackerDeviceId: trackerId });
-    expect(no.status).toBe(403);
+  it('a gestão inicia o percurso pelo divulgador; gerente de outra loja não', async () => {
+    const outraLoja = await createStore('T2', base);
+    const gerenteOutra = await login((await createUser('STORE_MANAGER', { stores: [outraLoja] })).email);
+    const no = await gerenteOutra.post('/api/tracking/sessions/start-for').send({ campaignId: camp, trackerDeviceId: trackerId });
+    expect(no.status).toBe(404);
     const r = await gerente.post('/api/tracking/sessions/start-for').send({ campaignId: camp, trackerDeviceId: trackerId });
     expect(r.status).toBe(201);
     expect(r.body.userId).toBe(divId);

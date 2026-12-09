@@ -20,6 +20,7 @@ import { systemUpdateRouter } from './routes/systemUpdate';
 import { mapRouter, basemapRouter } from './routes/map';
 import { eventsHandler } from './services/realtime';
 import { gpsIngestRouter } from './routes/gpsIngest';
+import { fieldRouter, fieldCodesRouter } from './routes/field';
 
 /** Monta a aplicação Express (sem abrir porta): usada pelo servidor e pelos testes */
 export function createApp() {
@@ -74,6 +75,9 @@ export function createApp() {
   app.use('/api/campaigns', campaignsRouter);
   // Sem login: apps e rastreadores externos (Traccar Client) enviam posições pelo identificador do aparelho
   app.use('/api/gps', gpsIngestRouter);
+  // Sem login: divulgador com o código da loja (app Android e página do link da loja no iPhone)
+  app.use('/api/field', fieldRouter);
+  app.use('/api/field-codes', fieldCodesRouter);
   app.use('/api/tracking', trackingRouter);
   app.use('/api/devices', devicesRouter);
   app.use('/api/trackers', trackersRouter);

@@ -118,3 +118,13 @@ As notas de cada atualização aparecem dentro do sistema (Sistema › Artefatos
 - A posição aparece **ao vivo no mapa** como nos outros rastreamentos. Posições guardadas sem internet entram no percurso certo quando chegam.
 - Em Dispositivos, a administração pode cadastrar um Traccar Client para alguém e gerar um novo identificador.
 - Guia do divulgador: `docs/traccar-client.md`.
+
+## Divulgador sem login: link e código da loja
+
+- **O divulgador não tem mais login.** Só gerentes e gestores têm conta. Contas antigas de divulgador deixam de entrar, mas os percursos e relatórios continuam.
+- Cada loja tem um **link fixo** (`/l/<loja>`). No **Painel da loja**, o gerente (ou a Matriz) toca em **Gerar código**, escolhe a campanha e a validade (padrão 8 horas) e envia link e código pelo WhatsApp.
+- **Android**: o link baixa o app do RASTRO, que agora tem uma tela só (**nome + código**). O percurso começa sozinho e termina em **Finalizar percurso** ou quando o código vence; aí o GPS para e o app volta para a tela do código. **É preciso instalar a versão nova do app.**
+- **iPhone**: o divulgador instala o **Traccar Client** (gratuito, sem conta), digita nome e código na página do link e toca em **Configurar o Traccar Client**, que abre o app já configurado (só na primeira vez).
+- O quadro do Painel da loja mostra quem está em percurso agora, com botão para finalizar, e permite cancelar um código.
+- Cada nome digitado vira um divulgador da loja (sem e-mail e sem senha); o mesmo nome na mesma loja é a mesma pessoa nos relatórios.
+

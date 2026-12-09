@@ -16,7 +16,7 @@ Domínio planejado: `rastro.gestaohummm.com.br` (ainda **não configurado**).
 Primeira versão (fundação + operação geográfica + rastreamento + análise). **Ainda não executada com as dependências instaladas**: antes do merge, rodar `npm install`, `npm run typecheck`, `npm test` e `npm run build` e corrigir o que falhar. O que já existe e o que falta está detalhado em [docs/documentacao-do-projeto.md](docs/documentacao-do-projeto.md), seção "Situação e pendências". Resumo das pendências:
 
 - **App Android nativo**: ainda não existe. Hoje o rastreamento é feito pelo **Modo campo** no navegador, com a tela ligada (ver limitações).
-- **Traccar Client** (app gratuito, iPhone e Android): rastreia com a tela apagada; o RASTRO só grava entre "Iniciar percurso" e "Finalizar percurso". Guia do divulgador: [docs/traccar-client.md](docs/traccar-client.md).
+- **Divulgador sem login**: a loja manda o link da loja e um código que vence. Android usa o app do RASTRO (só nome + código); iPhone usa o app gratuito Traccar Client. Guia: [docs/traccar-client.md](docs/traccar-client.md).
 - **Equipamento GPS dedicado**: modelo e protocolo A definir. A API de recebimento está pronta para um adaptador ([docs/integracao-gps.md](docs/integracao-gps.md)).
 - **Mapa de fundo**: precisa gerar o arquivo da região na VPS ([docs/mapa-de-fundo.md](docs/mapa-de-fundo.md)).
 - **Retenção dos dados de localização (LGPD)**: A definir, com avaliação jurídica.

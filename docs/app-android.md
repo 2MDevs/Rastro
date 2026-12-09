@@ -1,15 +1,14 @@
 # App Android do RASTRO
 
-O app é uma "casca" leve: abre o Modo campo do site (`/campo`) e, quando o divulgador toca em **Iniciar**, liga um serviço do Android que continua registrando a localização com a tela apagada. A notificação "RASTRO · Registrando o seu percurso" fica visível o tempo todo enquanto rastreia.
+O app é uma "casca" leve: abre a tela de **nome + código da loja** do site (`/c`). Com o código certo, o percurso começa e o app liga um serviço do Android que continua registrando a localização com a tela apagada. Quando o código vence (ou a loja finaliza), o serviço para o GPS sozinho e o app volta para a tela do código. O divulgador não tem login (ver [traccar-client.md](traccar-client.md)). A notificação "RASTRO · Registrando o seu percurso" fica visível o tempo todo enquanto rastreia.
 
 ## Como o divulgador recebe o app
 
-1. O gestor (ou gerente) toca em **Enviar app** ao lado do divulgador (Usuários ou Painel da loja) e escolhe a conversa no WhatsApp. Ou envia o link: `https://rastro.gestaohummm.com.br/app`.
-2. No celular, o divulgador toca em **Baixar o app**, abre o arquivo `rastro.apk` e, se o Android pedir, ativa **Permitir desta fonte** e toca em **Instalar**.
-3. Abre o RASTRO, entra com e-mail e senha (e o código por e-mail no primeiro acesso).
-4. Permite **localização** (de preferência "o tempo todo") e **notificações**.
-5. Se aparecer o aviso de bateria, toca em **Permitir uso sem restrição de bateria**.
-6. No Modo campo, toca em **Iniciar** na campanha. Para terminar, abre o app e toca em **Encerrar rastreamento**.
+1. O gerente manda o **link da loja** e o **código do dia** pelo WhatsApp (Painel da loja › Divulgadores: link e código).
+2. No Android, o link oferece **Baixar o app do RASTRO**. O divulgador abre o arquivo `rastro.apk` e toca em **Instalar** (se pedir, ativa **Permitir desta fonte**).
+3. Abre o RASTRO, digita **nome** e **código**. O percurso começa.
+4. Permite **localização** (de preferência "o tempo todo") e **notificações**; se aparecer o aviso de bateria, toca em **Permitir uso sem restrição de bateria**.
+5. Para terminar, abre o app e toca em **Finalizar percurso**.
 
 ## Como o APK é gerado
 
@@ -37,12 +36,11 @@ Nunca envie a chave ou as senhas por chat ou e-mail.
 ## Detalhes técnicos
 
 - Pacote `br.com.gestaohummm.rastro`, Android 8.0 ou mais novo (minSdk 26), sem bibliotecas externas.
-- GPS: a cada 3 s ou 4 m, guardado numa fila SQLite e enviado em lotes de até 200 pontos a cada 10 s para `POST /api/tracking/sessions/:id/points`, com o mesmo login do site (cookie da sessão).
+- GPS: a cada 3 s ou 4 m, guardado numa fila SQLite e enviado em lotes de até 200 pontos a cada 10 s para `POST /api/field/points`, com o acesso aberto pelo código (cookie `rastro_campo`). Se a resposta trouxer `stop: true` (código vencido ou finalizado), o GPS para.
 - Ao encerrar, o GPS para na hora e o serviço continua só enviando o que faltou; depois se desliga.
-- O envio de pontos continua mesmo com a tela de PIN do RASTRO bloqueada (só as rotas de pontos e encerramento).
-- Ponte com o site: `window.RastroApp` (`info`, `start`, `stop`, `status`, `openAppSettings`, `openLocationSettings`, `requestBatteryExemption`).
+- Ponte com o site: `window.RastroApp` (`info`, `start`, `startUntil` (para sozinho no vencimento do código), `stop`, `status`, `openAppSettings`, `openLocationSettings`, `requestBatteryExemption`).
 - Endereço do site embutido no app: variável `RASTRO_BASE_URL` no build (padrão `https://rastro.gestaohummm.com.br`).
 
 ## iPhone
 
-Não há APK para iPhone. No iPhone, o RASTRO é instalado pela tela de início (Safari → Compartilhar → Adicionar à Tela de Início); o próprio site mostra esse passo a passo. O iOS pausa o GPS quando a tela apaga, então no iPhone o divulgador mantém a tela do RASTRO aberta enquanto rastreia.
+Não há APK para iPhone. No iPhone, o divulgador usa o app gratuito **Traccar Client** (sem conta) e o link da loja no Safari: ver [traccar-client.md](traccar-client.md).

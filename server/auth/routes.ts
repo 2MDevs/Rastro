@@ -14,6 +14,9 @@ import {
   requireAuth, revokeUserSessions, safeEqualHex, sha256, userOf, validatePassword, SESSION_COOKIE, REAUTH_MINUTES,
 } from './core';
 
+/** Divulgadores não têm mais login: usam o link e o código da loja (server/routes/field.ts) */
+const PROMOTER_NO_LOGIN = 'Divulgador não entra mais com e-mail e senha. Abra o link que a loja enviou e digite seu nome e o código da loja.';
+
 export const authRouter = Router();
 
 const GENERIC_LOGIN_ERROR = 'E-mail ou senha incorretos.';
@@ -61,12 +64,13 @@ const checkEmailLimiter = rateLimit({
 });
 authRouter.post('/check-email', checkEmailLimiter, h(async (req, res) => {
   const body = parse(z.object({ email: z.string().trim().min(3).max(200) }), req.body);
-  const { rows } = await pool.query('SELECT id, email, name, status, password_hash FROM users WHERE LOWER(email) = LOWER($1)', [body.email]);
+  const { rows } = await pool.query('SELECT id, email, name, role, status, password_hash FROM users WHERE LOWER(email) = LOWER($1)', [body.email]);
   const user = rows[0];
   if (!user) {
     await anonAudit(req, null, 'LOGIN_FAILED', 'DENIED', 'Identificação com e-mail não cadastrado.');
     throw new HttpError(404, 'Usuário inexistente. Confira o e-mail ou peça acesso ao gestor da sua equipe.');
   }
+  if (user.role === 'PROMOTER') throw new HttpError(403, PROMOTER_NO_LOGIN, 'PROMOTER_NO_LOGIN');
   if (user.status !== 'ACTIVE') throw new HttpError(403, 'Este acesso está bloqueado. Fale com a administração.');
   if (!user.password_hash) throw new HttpError(400, 'Este acesso ainda não tem senha. Use o link recebido por e-mail ou peça um novo à administração.');
   return res.json({ ok: true });
@@ -80,6 +84,11 @@ authRouter.post('/login', authLimiter, h(async (req, res) => {
     await bcrypt.compare(body.password, DUMMY_HASH);
     await anonAudit(req, null, 'LOGIN_FAILED', 'DENIED', `Tentativa com e-mail não cadastrado.`);
     throw new HttpError(401, GENERIC_LOGIN_ERROR);
+  }
+  if (user.role === 'PROMOTER') {
+    await bcrypt.compare(body.password, DUMMY_HASH);
+    await anonAudit(req, user, 'LOGIN_FAILED', 'DENIED', 'Divulgador tentou entrar com senha (agora só pelo código da loja).');
+    throw new HttpError(403, PROMOTER_NO_LOGIN, 'PROMOTER_NO_LOGIN');
   }
   if (user.status !== 'ACTIVE') {
     await anonAudit(req, user, 'LOGIN_FAILED', 'BLOCKED', 'Conta bloqueada pela administração.');
@@ -252,7 +261,7 @@ authRouter.post('/forgot-password', authLimiter, h(async (req, res) => {
   const { email } = parse(z.object({ email: z.string().trim().email('Informe um e-mail válido.').max(200) }), req.body);
   const { rows } = await pool.query(`SELECT id, name, email, role, status FROM users WHERE LOWER(email) = LOWER($1)`, [email]);
   const user = rows[0];
-  if (user && user.status === 'ACTIVE') {
+  if (user && user.status === 'ACTIVE' && user.role !== 'PROMOTER') {
     await createPasswordLink(user, 'reset', req);
     await anonAudit(req, user, 'PASSWORD_RESET_REQUESTED', 'SUCCESS', 'Link de redefinição enviado por e-mail.');
   }

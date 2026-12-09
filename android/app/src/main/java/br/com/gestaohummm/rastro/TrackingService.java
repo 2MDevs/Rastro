@@ -39,11 +39,14 @@ import java.util.concurrent.TimeUnit;
  * - Só roda depois que a pessoa toca em "Iniciar" e mostra uma notificação fixa enquanto rastreia.
  * - Guarda cada ponto numa fila local e envia em lotes a cada 10 segundos (sem internet, envia depois).
  * - Ao encerrar, para o GPS e continua só enviando o que faltou; depois se desliga.
+ * - Divulgador sem login: o acesso vem do código da loja (cookie "rastro_campo"). Quando o código vence
+ *   (horário local ou resposta "stop" do servidor), o GPS para sozinho e o app volta para a tela do código.
  */
 public class TrackingService extends Service implements LocationListener {
     public static final String ACTION_START = "br.com.gestaohummm.rastro.START";
     public static final String ACTION_STOP = "br.com.gestaohummm.rastro.STOP";
     public static final String EXTRA_SESSION = "session";
+    public static final String EXTRA_EXPIRES = "expiresAt";
     private static final String CHANNEL = "rastreamento";
     private static final int NOTIF_ID = 42;
     private static final long MIN_INTERVAL_MS = 3000;
@@ -86,7 +89,9 @@ public class TrackingService extends Service implements LocationListener {
             else stopSelf();
             return START_NOT_STICKY;
         }
-        p.edit().putString("activeSession", session).putString("lastError", "").apply();
+        SharedPreferences.Editor ed = p.edit().putString("activeSession", session).putString("lastError", "").putBoolean("ended", false);
+        if (intent != null && intent.hasExtra(EXTRA_EXPIRES)) ed.putLong("expiresAt", intent.getLongExtra(EXTRA_EXPIRES, 0));
+        ed.apply();
         goForeground("Registrando o seu percurso");
         startListening();
         ensureUploader();
@@ -159,10 +164,22 @@ public class TrackingService extends Service implements LocationListener {
         wakeLock = null;
     }
 
+    /** O código da loja venceu ou o percurso foi finalizado: para o GPS e só termina os envios */
+    private void endTracking(String reason) {
+        stopListening();
+        prefs(this).edit().remove("activeSession").putBoolean("ended", true).putString("lastError", reason).apply();
+        try { updateNotification(); } catch (Exception ignored) { }
+    }
+
     @Override
     public void onLocationChanged(Location loc) {
         String session = prefs(this).getString("activeSession", null);
         if (session == null) return;
+        long expiresAt = prefs(this).getLong("expiresAt", 0);
+        if (expiresAt > 0 && System.currentTimeMillis() > expiresAt) {
+            endTracking("O código da loja venceu. Peça um código novo para continuar.");
+            return;
+        }
         PointStore.get(this).add(
                 UUID.randomUUID().toString(), session, loc.getLatitude(), loc.getLongitude(),
                 loc.hasAccuracy() ? loc.getAccuracy() : null,
@@ -197,17 +214,20 @@ public class TrackingService extends Service implements LocationListener {
                     JSONObject body = new JSONObject();
                     body.put("points", b.points);
                     body.put("pendingPoints", remaining);
-                    int code = post("/api/tracking/sessions/" + session + "/points", body.toString());
+                    String[] resp = new String[1];
+                    int code = post("/api/field/points", body.toString(), resp);
                     if (code >= 200 && code < 300) {
                         store.remove(b.ids);
-                        prefs(this).edit().putLong("lastSyncAt", System.currentTimeMillis()).putString("lastError", "").apply();
-                    } else if (code == 404) {
-                        // Sessão inexistente ou de outra pessoa: os pontos não têm para onde ir
+                        SharedPreferences sp = prefs(this);
+                        sp.edit().putLong("lastSyncAt", System.currentTimeMillis()).putString("lastError", sp.getBoolean("ended", false) ? sp.getString("lastError", "") : "").apply();
+                        boolean stop = false;
+                        try { stop = new JSONObject(resp[0]).optBoolean("stop", false); } catch (Exception ignored) { }
+                        if (stop && listening) endTracking("O percurso terminou (código vencido ou finalizado pela loja).");
+                    } else if (code == 404 || code == 401) {
+                        // Sem acesso válido (código vencido há muito tempo ou outro celular): os pontos não têm para onde ir
                         store.removeSession(session);
+                        if (listening) endTracking("O acesso terminou. Digite seu nome e um código novo da loja.");
                         break;
-                    } else if (code == 401) {
-                        prefs(this).edit().putString("lastError", "Sua sessão no RASTRO terminou. Abra o app e entre de novo: os pontos continuam guardados.").apply();
-                        return;
                     } else if (code == 403) {
                         prefs(this).edit().putString("lastError", "O envio foi recusado (aparelho bloqueado ou campanha sem permissão). Fale com a gestão.").apply();
                         return;
@@ -227,7 +247,7 @@ public class TrackingService extends Service implements LocationListener {
         }
     }
 
-    private int post(String path, String json) throws Exception {
+    private int post(String path, String json, String[] out) throws Exception {
         String base = BuildConfig.BASE_URL;
         HttpURLConnection c = (HttpURLConnection) new URL(base + path).openConnection();
         c.setRequestMethod("POST");
@@ -243,7 +263,13 @@ public class TrackingService extends Service implements LocationListener {
         }
         int code = c.getResponseCode();
         try (InputStream is = code < 400 ? c.getInputStream() : c.getErrorStream()) {
-            if (is != null) while (is.read() != -1) { /* descarta a resposta */ }
+            if (is != null) {
+                java.io.ByteArrayOutputStream buf = new java.io.ByteArrayOutputStream();
+                byte[] chunk = new byte[4096];
+                int n;
+                while ((n = is.read(chunk)) != -1 && buf.size() < 65536) buf.write(chunk, 0, n);
+                out[0] = buf.toString("UTF-8");
+            }
         } catch (Exception ignored) { }
         c.disconnect();
         return code;
