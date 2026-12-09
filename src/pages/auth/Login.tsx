@@ -168,7 +168,8 @@ export default function Login() {
       <Suspense fallback={null}><LoginMap onReady={() => setLiveMap(true)} onStats={setStats} /></Suspense>
       {/* Escurece as bordas e o rodapé para o cartão e o texto ficarem legíveis */}
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_35%,rgba(11,11,10,0)_0%,rgba(11,11,10,.35)_55%,rgba(11,11,10,.85)_100%)]" aria-hidden="true" />
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-2/3 bg-[linear-gradient(180deg,rgba(11,11,10,0)_0%,rgba(11,11,10,.75)_70%,#0B0B0A_100%)]" aria-hidden="true" />
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-2/3 lg:hidden bg-[linear-gradient(180deg,rgba(11,11,10,0)_0%,rgba(11,11,10,.75)_70%,#0B0B0A_100%)]" aria-hidden="true" />
+      <div className="pointer-events-none absolute inset-y-0 left-0 w-[680px] hidden lg:block bg-[linear-gradient(90deg,#0B0B0A_0%,rgba(11,11,10,.82)_55%,rgba(11,11,10,0)_100%)]" aria-hidden="true" />
 
       {/* Topo: marca e legenda do mapa */}
       <header className="relative z-10 flex flex-col sm:flex-row items-stretch sm:items-start justify-between gap-4 px-6 pt-[max(1.5rem,env(safe-area-inset-top))] lg:px-10 lg:pt-8">
@@ -184,8 +185,8 @@ export default function Login() {
         </div>
       </header>
 
-      {/* Cartão de login: centralizado no rodapé (no celular vira uma folha presa embaixo) */}
-      <main className="relative z-10 mt-auto flex justify-center sm:px-6 sm:pb-10 lg:pb-14">
+      {/* Cartão de login: à esquerda no computador, com o mapa livre à direita (no celular vira uma folha presa embaixo) */}
+      <main className="relative z-10 mt-auto flex justify-center sm:px-6 sm:pb-10 lg:mt-0 lg:flex-1 lg:items-center lg:justify-start lg:px-10 lg:pb-12">
         <div className="w-full sm:max-w-[440px] rounded-t-3xl sm:rounded-2xl border-t sm:border border-white/10 bg-[#141413]/75 backdrop-blur-xl shadow-[0_30px_80px_rgba(0,0,0,.55)] px-6 pt-7 pb-[max(1.75rem,env(safe-area-inset-bottom))] sm:p-8">
           <h1 className="text-[26px] sm:text-[28px] leading-[1.15] font-semibold tracking-[-0.01em] text-white">{title}</h1>
 

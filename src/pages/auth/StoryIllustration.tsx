@@ -8,9 +8,11 @@ import { at, coverageWalk, emptyGraph, link, P, WALKER } from './fieldStory';
 const W = 1600, H = 1000, COLS = 34, ROWS = 24;
 const M_PER_UNIT = 2;   // 1 unidade do desenho ≈ 2 metros
 const SPEED = 60;       // metros simulados por segundo (igual ao mapa ao vivo)
-export const AREA = { x0: 610, y0: 180, x1: 990, y1: 425 }; // território, acima do cartão no computador e no celular
+// território: à direita do cartão no computador; acima do cartão no celular
+const AREA_SIDE = { x0: 830, y0: 230, x1: 1270, y1: 560 };
+const AREA_TOP = { x0: 610, y0: 180, x1: 990, y1: 425 };
 
-function build() {
+function build(AREA: typeof AREA_SIDE) {
   let seed = 11;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const xs = Array.from({ length: COLS + 1 }, (_, i) => i * (W / COLS) + (rnd() - 0.5) * 14);
@@ -32,11 +34,12 @@ function build() {
   const start = [...g.pos.keys()].sort((a, b) => Math.hypot(g.pos.get(a)![0] - goal[0], g.pos.get(a)![1] - goal[1]) - Math.hypot(g.pos.get(b)![0] - goal[0], g.pos.get(b)![1] - goal[1]))[0];
   const story = coverageWalk(g, (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]) * M_PER_UNIT, start, { rnd })!;
   const all = story.edges[story.edges.length - 1].map(([a, b]) => `M${a.join(' ')} L${b.join(' ')}`).join(' ');
-  return { streets, story, all };
+  return { streets, story, all, AREA };
 }
 
 export default function StoryIllustration({ running, onStats }: { running: boolean; onStats?: (s: { km: number; coverage: number }) => void }) {
-  const { streets, story, all } = useMemo(build, []);
+  const [wide] = useState(() => window.matchMedia?.('(min-width: 1024px)').matches ?? true);
+  const { streets, story, all, AREA } = useMemo(() => build(wide ? AREA_SIDE : AREA_TOP), [wide]);
   const len = story.cum[story.cum.length - 1];
   const [d, setD] = useState(() => (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? len : 0));
 
@@ -68,7 +71,14 @@ export default function StoryIllustration({ running, onStats }: { running: boole
       </g>
       {/* território planejado */}
       <rect x={AREA.x0 - 8} y={AREA.y0 - 8} width={AREA.x1 - AREA.x0 + 16} height={AREA.y1 - AREA.y0 + 16} fill="#F6D35C" fillOpacity=".06" stroke="#F6D35C" strokeOpacity=".7" strokeWidth="1.5" strokeDasharray="6 6" />
-      <text x={AREA.x1 + 8} y={AREA.y0 - 20} textAnchor="end" fill="#F6D35C" fontSize="13" fontWeight="600" letterSpacing="1.5" fontFamily="Poppins, system-ui, sans-serif">TERRITÓRIO · SETOR 3</text>
+      {/* a loja de onde o território parte */}
+      <g transform={`translate(${(AREA.x0 + AREA.x1) / 2} ${(AREA.y0 + AREA.y1) / 2 - 18})`}>
+        <rect x="-84" y="-34" width="176" height="30" rx="8" fill="#F4F2EA" />
+        <path d="M-60 -24l2-5h16l2 5M-59 -24v10h18v-10M-61 -24h22" stroke="#151514" strokeWidth="1.8" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+        <text x="-36" y="-14" fill="#151514" fontSize="13" fontWeight="600" fontFamily="Poppins, system-ui, sans-serif">Loja Copacabana</text>
+        <path d="M-7 -4 L0 4 L7 -4Z" fill="#F4F2EA" />
+      </g>
+      <text x={AREA.x1 + 8} y={wide ? AREA.y0 - 20 : AREA.y1 + 32} textAnchor="end" fill="#F6D35C" fontSize="13" fontWeight="600" letterSpacing="1.5" fontFamily="Poppins, system-ui, sans-serif">TERRITÓRIO · SETOR 3</text>
       {/* ruas a cobrir (tracejado) e o que já foi percorrido (amarelo) */}
       <path d={all} stroke="#F4F2EA" strokeOpacity=".35" strokeWidth="2" strokeDasharray="1.5 6" strokeLinecap="round" fill="none" />
       <polyline points={s.trail.map((p) => p.join(',')).join(' ')} stroke="#F6D35C" strokeOpacity=".18" strokeWidth="14" fill="none" strokeLinejoin="round" strokeLinecap="round" />

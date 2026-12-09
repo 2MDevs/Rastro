@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import maplibregl, { GeoJSONSource, Map as MlMap } from 'maplibre-gl';
-import { at, clip, coverageWalk, emptyGraph, link, P, Story, WALKER } from './fieldStory';
-import { walkerPill } from './walkerPill';
+import { at, clip, coverageWalk, emptyGraph, healSeams, link, P, Story, WALKER } from './fieldStory';
+import { storePin, walkerPill } from './walkerPill';
 
 /**
  * Fundo do login: mapa real (OpenFreeMap escuro, dados OpenStreetMap) com uma simulação do produto:
  * um território planejado e uma panfleteira cobrindo as ruas dele, ao vivo. As ruas vêm do próprio mapa.
  */
 const STYLE = 'https://tiles.openfreemap.org/styles/dark';
-const START: P = [-43.5625, -22.9025]; // Rio de Janeiro, zona oeste
-const HALF: P = [0.0036, 0.0026];      // território de ~740 m × 580 m
+// Copacabana (Rio de Janeiro): loja fictícia perto da Rua Barata Ribeiro, território ao redor dela
+export const STORE: P = [-43.1858, -22.9668];
+const START: P = STORE;
+const HALF: P = [0.0034, 0.0024];      // território de ~700 m × 530 m
 const SPEED = 60;                      // metros simulados por segundo (igual à ilustração)
 const STREETS = ['minor', 'service', 'tertiary', 'secondary', 'primary'];
 
@@ -32,7 +34,10 @@ export function territoryStory(m: Pick<MlMap, 'querySourceFeatures'>, center: P)
     for (const l of lines) for (let i = 1; i < l.length; i++) link(g, key(l[i - 1]), [l[i - 1][0], l[i - 1][1]], key(l[i]), [l[i][0], l[i][1]]);
   }
   const inside = (p: P) => Math.abs(p[0] - center[0]) <= HALF[0] && Math.abs(p[1] - center[1]) <= HALF[1];
-  const t = clip(g, inside);
+  // só o que está perto do território (a costura compara pedaços entre si)
+  const near = clip(g, (p) => Math.abs(p[0] - center[0]) <= HALF[0] * 1.6 && Math.abs(p[1] - center[1]) <= HALF[1] * 1.6);
+  healSeams(near, meters);
+  const t = clip(near, inside);
   if (t.adj.size < 25) return null;
   // começa no cruzamento mais perto do meio da borda de baixo do território
   const corner: P = [center[0], center[1] - HALF[1]];
@@ -48,7 +53,32 @@ const box = (c: P) => {
   return { type: 'Feature' as const, properties: {}, geometry: { type: 'Polygon' as const, coordinates: [[[w, s], [e, s], [e, n], [w, n], [w, s]]] } };
 };
 
-export default function LoginMap({ onReady, onStats }: { onReady?: () => void; onStats?: (s: Stats) => void }) {
+/** Recolore o estilo escuro do OpenFreeMap com as cores do Rastro (grafite, amarelo só nos dados) e tira ícones de terceiros */
+export function rastroLook(m: MlMap) {
+  const set = (id: string, prop: string, v: unknown) => { try { m.setPaintProperty(id, prop, v); } catch { /* camada sem a propriedade */ } };
+  for (const l of m.getStyle().layers ?? []) {
+    const id = l.id.toLowerCase();
+    if (l.type === 'background') set(l.id, 'background-color', '#121211');
+    else if (l.type === 'fill') {
+      if (/water|ocean|sea/.test(id)) set(l.id, 'fill-color', '#15191C');
+      else if (/park|wood|forest|grass|landcover|green/.test(id)) { set(l.id, 'fill-color', '#151813'); set(l.id, 'fill-opacity', 0.9); }
+      else if (/building/.test(id)) { set(l.id, 'fill-color', '#1B1A18'); set(l.id, 'fill-outline-color', '#24231F'); }
+      else set(l.id, 'fill-color', '#141413');
+    } else if (l.type === 'fill-extrusion') m.setLayoutProperty(l.id, 'visibility', 'none');
+    else if (l.type === 'line') {
+      if (/water|river|stream/.test(id)) set(l.id, 'line-color', '#15191C');
+      else if (/boundary|admin/.test(id)) set(l.id, 'line-opacity', 0.25);
+      else if (/motorway|trunk|primary|secondary/.test(id)) set(l.id, 'line-color', '#3D3B35');
+      else set(l.id, 'line-color', '#2E2D29');
+    } else if (l.type === 'symbol') {
+      if ((l.layout as any)?.['icon-image']) m.setLayoutProperty(l.id, 'visibility', 'none');
+      set(l.id, 'text-color', /water|ocean|sea/.test(id) ? '#4A5560' : '#7C7A72');
+      set(l.id, 'text-halo-color', '#0B0B0A');
+    }
+  }
+}
+
+export default function LoginMap({ onReady, onStats, styleUrl = STYLE }: { onReady?: () => void; onStats?: (s: Stats) => void; styleUrl?: string }) {
   const el = useRef<HTMLDivElement>(null);
   const [shown, setShown] = useState(false);
 
@@ -58,7 +88,7 @@ export default function LoginMap({ onReady, onStats }: { onReady?: () => void; o
     let raf = 0, alive = true, timer: ReturnType<typeof setTimeout> | undefined, tries = 0, lastReport = 0;
     let m: MlMap;
     try {
-      m = new maplibregl.Map({ container: el.current, style: STYLE, center: START, zoom: 15.2, pitch: 0, interactive: false, attributionControl: { compact: true }, fadeDuration: 0 });
+      m = new maplibregl.Map({ container: el.current, style: styleUrl, center: START, zoom: 15.4, pitch: 0, interactive: false, attributionControl: { compact: true }, fadeDuration: 0 });
     } catch { return; } // sem WebGL: fica a ilustração
     const pill = new maplibregl.Marker({ element: walkerPill(WALKER), anchor: 'bottom' });
 
@@ -85,12 +115,16 @@ export default function LoginMap({ onReady, onStats }: { onReady?: () => void; o
       const tag = document.createElement('div');
       tag.textContent = 'TERRITÓRIO · SETOR 3';
       tag.style.cssText = 'font:600 12px Poppins,system-ui,sans-serif;letter-spacing:.12em;color:#F6D35C;pointer-events:none;white-space:nowrap';
-      new maplibregl.Marker({ element: tag, anchor: 'bottom-right', offset: [0, -8] }).setLngLat([START[0] + HALF[0], START[1] + HALF[1]]).addTo(m);
+      // no celular, embaixo do território (em cima ficam os números)
+      const wideNow = (el.current?.clientWidth ?? 1200) >= 1024;
+      new maplibregl.Marker({ element: tag, anchor: wideNow ? 'bottom-right' : 'top-right', offset: [0, wideNow ? -8 : 8] })
+        .setLngLat([START[0] + HALF[0], START[1] + (wideNow ? HALF[1] : -HALF[1])]).addTo(m);
       setShown(true); onReady?.();
       raf = requestAnimationFrame(frame(story, performance.now()));
     };
 
     m.on('load', () => {
+      rastroLook(m);
       m.addSource('area', { type: 'geojson', data: box(START) });
       m.addSource('streets', { type: 'geojson', data: multi([]) });
       m.addSource('trail', { type: 'geojson', data: line([]) });
@@ -102,10 +136,12 @@ export default function LoginMap({ onReady, onStats }: { onReady?: () => void; o
         paint: { 'line-color': '#F6D35C', 'line-width': 14, 'line-opacity': 0.16, 'line-blur': 6 } });
       m.addLayer({ id: 'trail', type: 'line', source: 'trail', layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: { 'line-color': '#F6D35C', 'line-width': 4 } });
-      // território acima do cartão de login
+      new maplibregl.Marker({ element: storePin(), anchor: 'bottom' }).setLngLat(STORE).addTo(m);
+      // território ao lado do cartão (computador) ou acima dele (celular)
       const h = el.current?.clientHeight ?? 800, w = el.current?.clientWidth ?? 1200;
+      const side = w >= 1024;
       m.fitBounds([[START[0] - HALF[0], START[1] - HALF[1]], [START[0] + HALF[0], START[1] + HALF[1]]],
-        { padding: { top: w < 640 ? 160 : 140, bottom: h * (w < 640 ? 0.58 : 0.5), left: 40, right: 40 }, duration: 0 });
+        { padding: side ? { top: 150, bottom: 70, left: Math.min(620, w * 0.45), right: 60 } : { top: 160, bottom: h * 0.58, left: 24, right: 24 }, duration: 0 });
       m.once('idle', () => alive && start());
     });
 
@@ -113,5 +149,6 @@ export default function LoginMap({ onReady, onStats }: { onReady?: () => void; o
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  return <div ref={el} className={`absolute inset-0 transition-opacity duration-1000 ${shown ? 'opacity-100' : 'opacity-0'}`} aria-hidden="true" />;
+  // estilo em linha: o CSS do MapLibre põe position:relative no contêiner, e sem isso o mapa fica com altura 0
+  return <div ref={el} className={`transition-opacity duration-1000 ${shown ? 'opacity-100' : 'opacity-0'}`} style={{ position: 'absolute', inset: 0 }} aria-hidden="true" />;
 }

@@ -47,3 +47,16 @@ describe('simulação do login: panfleteira cobrindo o território', () => {
     expect(territoryStory({ querySourceFeatures: () => [] } as any, [-43.56, -22.9])).toBeNull();
   });
 });
+
+describe('costura das ruas cortadas nas bordas das tiles', () => {
+  it('liga a ponta solta ao meio do outro pedaço da mesma rua', async () => {
+    const { healSeams } = await import('../src/pages/auth/fieldStory');
+    const g = emptyGraph();
+    // rua cortada em x=5: pedaço A vai até 5.0, pedaço B começa em 4.0 (sobreposição do buffer)
+    link(g, 'a0', [0, 0], 'a1', [5, 0]);
+    link(g, 'b0', [4, 0], 'b1', [10, 0]);
+    healSeams(g, (p, q) => Math.hypot(q[0] - p[0], q[1] - p[1]), 0.1);
+    const s = coverageWalk(g, (p, q) => Math.hypot(q[0] - p[0], q[1] - p[1]), 'a0')!;
+    expect(s.path[s.path.length - 1][0]).toBe(10); // chega ao fim da rua
+  });
+});

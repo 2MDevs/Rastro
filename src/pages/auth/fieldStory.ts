@@ -24,6 +24,33 @@ export function link(g: Graph, ka: string, a: P, kb: string, b: P) {
   g.adj.get(ka)!.add(kb); g.adj.get(kb)!.add(ka);
 }
 
+/**
+ * Costura as ruas cortadas nas bordas das tiles do mapa: a ponta solta de um pedaço cai sobre o meio
+ * de outro pedaço da mesma rua (ou a poucos metros dele). Liga a ponta solta a esse trecho.
+ */
+export function healSeams(g: Graph, dist: (a: P, b: P) => number, tol = 4) {
+  const loose = [...g.adj].filter(([, ns]) => ns.size === 1).map(([k]) => k);
+  for (const d of loose) {
+    const p = g.pos.get(d)!;
+    let best: { a: string; b: string; t: number; e: number } | null = null;
+    for (const [a, ns] of g.adj) for (const b of ns) {
+      if (a >= b || a === d || b === d) continue;
+      const A = g.pos.get(a)!, B = g.pos.get(b)!;
+      const vx = B[0] - A[0], vy = B[1] - A[1], L = vx * vx + vy * vy || 1e-18;
+      const t = Math.max(0, Math.min(1, ((p[0] - A[0]) * vx + (p[1] - A[1]) * vy) / L));
+      const e = dist(p, [A[0] + vx * t, A[1] + vy * t]);
+      if (e <= tol && (!best || e < best.e)) best = { a, b, t, e };
+    }
+    if (!best) continue;
+    if (best.t <= 0.001) link(g, d, p, best.a, g.pos.get(best.a)!);
+    else if (best.t >= 0.999) link(g, d, p, best.b, g.pos.get(best.b)!);
+    else {
+      g.adj.get(best.a)!.delete(best.b); g.adj.get(best.b)!.delete(best.a);
+      link(g, best.a, g.pos.get(best.a)!, d, p); link(g, d, p, best.b, g.pos.get(best.b)!);
+    }
+  }
+}
+
 /** Só as ruas com as duas pontas dentro do território */
 export function clip(g: Graph, inside: (p: P) => boolean): Graph {
   const out = emptyGraph();
