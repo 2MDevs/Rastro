@@ -131,6 +131,8 @@ body {
 @supports (height: 100dvh) { #root { height: 100dvh; } }
 
 /* Painel da Matriz: o cabeçalho de vidro fica por cima do mapa */
-.rs-immersive .maplibregl-ctrl-top-right { top: calc(3.5rem + env(safe-area-inset-top)); }
 @keyframes rs-start-in { from { opacity: 0; transform: translateY(-8px) scale(.98); } to { opacity: 1; transform: none; } }
 .rs-start-in { animation: rs-start-in .16s ease-out; transform-origin: top left; }
+.no-scrollbar { scrollbar-width: none; } .no-scrollbar::-webkit-scrollbar { display: none; }
+/* Área de trabalho da Matriz: sem régua de escala no mapa do fundo (os botões ocupam o canto) */
+.rs-immersive > .relative > .relative .maplibregl-ctrl-bottom-left { display: none; }

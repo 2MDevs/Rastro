@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Plus, Layers, LocateFixed, Radio, Store as StoreIcon, ChevronDown, ChevronUp, MapPin } from 'lucide-react';
+import { Plus, Layers, LocateFixed, Radio, ChevronDown, ChevronUp, MapPin } from 'lucide-react';
 import { get, qs } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useLoad } from '../lib/useLoad';
@@ -20,7 +20,12 @@ import { StoreForm } from './Stores';
  */
 const AREAS_KEY = 'rastro-matriz-areas';
 
-const floatBtn = 'pointer-events-auto inline-flex items-center gap-2 rounded-xl border border-line bg-panel/95 backdrop-blur px-3 h-10 text-sm font-medium text-ink shadow-lg hover:bg-panel-2';
+const floatBtn = 'pointer-events-auto inline-flex items-center gap-2 rounded-xl border border-line bg-panel/80 backdrop-blur-md px-3 h-10 text-sm font-medium text-ink shadow-lg hover:bg-panel-2';
+/** Botões do mapa ficam recolhidos (só o ícone) e mostram o nome ao passar o mouse */
+const toolBtn = 'group pointer-events-auto inline-flex items-center rounded-xl border border-line bg-panel/80 backdrop-blur-md px-3 h-10 text-sm font-medium text-ink shadow-lg hover:bg-panel-2 transition-all';
+function Reveal({ children }: { children: React.ReactNode }) {
+  return <span className="max-w-0 overflow-hidden whitespace-nowrap transition-all duration-300 group-hover:max-w-48 group-hover:ml-2 group-focus-visible:max-w-48 group-focus-visible:ml-2">{children}</span>;
+}
 
 export default function FranchisorMap() {
   const { can } = useAuth();
@@ -57,7 +62,7 @@ export default function FranchisorMap() {
   })), [areas.data]);
 
   // Folga para as lojas não ficarem embaixo do resumo e dos botões flutuantes
-  const fitPadding = useMemo(() => (window.innerWidth < 640 ? { top: 210, right: 60, bottom: 110, left: 40 } : { top: 200, right: 220, bottom: 110, left: 80 }), []);
+  const fitPadding = useMemo(() => (window.innerWidth < 640 ? { top: 150, right: 40, bottom: 100, left: 40 } : { top: 110, right: 80, bottom: 100, left: 80 }), []);
   const located = stores.filter((s) => s.location).length;
   const missing = stores.length - located;
   const t = d?.totals;
@@ -93,15 +98,15 @@ export default function FranchisorMap() {
     <div className="relative h-full">
       <MapView className="absolute inset-0" stores={mapStores} live={liveFeatures} areas={areaFeatures} liveLabels
         visible={{ areas: showAreas, streets: false, routes: false, pois: false }}
-        fitKey={`${fitKey}-${located}`} fitPadding={fitPadding} focus={focus} storeTooltip={tooltip}
+        fitKey={`${fitKey}-${located}`} fitPadding={fitPadding} fitZoomOut={1} navigation={false} focus={focus} storeTooltip={tooltip}
         onSelect={(s) => {
           if (s?.kind === 'store' || s?.kind === 'area') navigate(`/unidades/${s.kind === 'store' ? s.props.id : s.props.storeId}`);
           else if (s?.kind === 'live') navigate(`/percursos/${s.props.sessionId}`);
         }} />
 
       {/* Resumo da rede */}
-      <div className="absolute left-3 top-[calc(4.25rem+env(safe-area-inset-top))] right-16 sm:right-auto z-10 pointer-events-none">
-        <div className="pointer-events-auto inline-flex flex-col rounded-2xl border border-line bg-panel/95 backdrop-blur shadow-lg px-4 py-3 max-w-full">
+      <div className="absolute left-[4.25rem] top-[calc(0.75rem+env(safe-area-inset-top))] right-3 sm:right-auto z-10 pointer-events-none">
+        <div className="pointer-events-auto inline-flex flex-col rounded-2xl border border-line bg-panel/80 backdrop-blur-md shadow-lg px-4 py-2.5 max-w-full">
           <div className="text-[11px] uppercase tracking-wide text-ink-3">Painel Matriz{d ? ` · ${d.period.label}` : ''}</div>
           <div className="flex flex-wrap gap-x-5 gap-y-1 mt-1">
             <Kpi label="Lojas" value={num(stores.length)} />
@@ -118,18 +123,18 @@ export default function FranchisorMap() {
       </div>
 
       {/* Botões do mapa (abaixo do zoom) */}
-      <div className="absolute right-3 top-[calc(9.5rem+env(safe-area-inset-top))] z-10 flex flex-col items-end gap-2 pointer-events-none">
+      <div className="absolute right-3 top-[calc(4.5rem+env(safe-area-inset-top))] max-sm:top-[calc(9rem+env(safe-area-inset-top))] z-10 flex flex-col items-end gap-2 pointer-events-none">
         <button type="button" onClick={toggleAreas} aria-pressed={showAreas}
-          className={cx(floatBtn, showAreas && 'bg-amarelo text-grafite border-amarelo hover:bg-amarelo')}>
-          <Layers className="size-4" /> <span className="hidden sm:inline">Áreas anunciadas</span>
+          className={cx(toolBtn, showAreas && 'bg-amarelo text-grafite border-amarelo hover:bg-amarelo')} title="Áreas anunciadas">
+          <Layers className="size-4 shrink-0" /><Reveal>Áreas anunciadas</Reveal>
         </button>
-        <button type="button" onClick={() => setFitKey((k) => k + 1)} className={floatBtn} title="Ver todas as lojas">
-          <LocateFixed className="size-4" /> <span className="hidden sm:inline">Todas as lojas</span>
+        <button type="button" onClick={() => setFitKey((k) => k + 1)} className={toolBtn} title="Ver todas as lojas">
+          <LocateFixed className="size-4 shrink-0" /><Reveal>Todas as lojas</Reveal>
         </button>
       </div>
 
       {/* Em campo agora */}
-      <div className="absolute left-3 bottom-8 z-10 max-w-[calc(100%-11rem)] sm:max-w-xs">
+      <div className="absolute left-3 bottom-[calc(1.25rem+env(safe-area-inset-bottom))] z-10 max-w-[calc(100%-1.5rem)] sm:max-w-xs">
         {liveOpen && (
           <div className="mb-2 rounded-2xl border border-line bg-panel/95 backdrop-blur shadow-lg max-h-64 overflow-y-auto scroll-thin">
             {live.data?.length ? (
@@ -152,17 +157,17 @@ export default function FranchisorMap() {
             {!!live.data?.length && <span className="absolute inline-flex size-full rounded-full bg-[#2563EB] opacity-60 animate-ping" />}
             <span className="relative inline-flex size-2.5 rounded-full bg-[#2563EB]" />
           </span>
-          <Radio className="size-4 hidden sm:block" /> Em campo · {num(live.data?.length ?? 0)}
+          <Radio className="size-4 hidden sm:block" /><span className="hidden sm:inline">Em campo ·</span> {num(live.data?.length ?? 0)}
           {liveOpen ? <ChevronDown className="size-4" /> : <ChevronUp className="size-4" />}
         </button>
       </div>
 
       {/* Cadastrar loja */}
       {can('stores.manage') && (
-        <button type="button" onClick={() => setCreating(true)}
-          className="absolute right-3 bottom-8 z-10 inline-flex items-center gap-2 rounded-full bg-amarelo text-grafite pl-3 pr-4 h-12 font-semibold shadow-xl hover:brightness-95">
-          <span className="flex items-center justify-center size-7 rounded-full bg-grafite text-amarelo"><Plus className="size-4" /></span>
-          <StoreIcon className="size-4 hidden sm:block" /> Cadastrar loja
+        <button type="button" onClick={() => setCreating(true)} title="Cadastrar loja"
+          className="group absolute right-3 bottom-[calc(1.25rem+env(safe-area-inset-bottom))] z-10 inline-flex items-center rounded-full bg-amarelo text-grafite p-2.5 hover:pr-4 h-12 font-semibold shadow-xl transition-all">
+          <span className="flex items-center justify-center size-7 rounded-full bg-grafite text-amarelo shrink-0"><Plus className="size-4" /></span>
+          <Reveal>Cadastrar loja</Reveal>
         </button>
       )}
 

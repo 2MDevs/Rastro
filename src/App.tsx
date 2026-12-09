@@ -97,11 +97,11 @@ export default function App() {
   if (user.mustChangePassword) return <ForceChangePassword />;
   const promoter = user.role === 'PROMOTER';
 
-  return (
+  return (<>
+    <ReloadOnDeploy />
+    {!promoter && <PrefetchMap />}
+    {locked && <LockScreen />}
     <AppShell>
-      <ReloadOnDeploy />
-      {!promoter && <PrefetchMap />}
-      {locked && <LockScreen />}
       <Suspense fallback={<Spinner />}>
         <Routes>
           <Route path="/" element={promoter ? <Navigate to="/campo" replace /> : <Dashboard />} />
@@ -125,5 +125,5 @@ export default function App() {
         </Routes>
       </Suspense>
     </AppShell>
-  );
+  </>);
 }
