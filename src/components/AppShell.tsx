@@ -2,7 +2,7 @@ import { ReactNode, useEffect, useLayoutEffect, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, Map, Route, Megaphone, Store, Hexagon, BarChart3, Users, Smartphone, ScrollText, Server, Plug,
-  ShieldCheck, LogOut, Sun, Moon, Bell, X, Navigation, Wifi, WifiOff, Download, LayoutGrid, ArrowLeft,
+  ShieldCheck, LogOut, ListFilter, Sun, Moon, Bell, X, Navigation, Wifi, WifiOff, Download, LayoutGrid, ArrowLeft,
 } from 'lucide-react';
 import { nativeBridge } from '../lib/nativeApp';
 import { setStoreView, useStoreView } from '../lib/storeView';
@@ -19,6 +19,8 @@ export interface NavItem {
   to: string; label: string; short?: string; icon: ReactNode; cap?: Capability; promoterOnly?: boolean; hideForPromoter?: boolean; hideInApp?: boolean;
   /** Telas de loja: no Painel Matriz não aparecem (aparecem dentro da visão de uma loja) */
   storeOnly?: boolean;
+  /** Só no Painel Matriz (filtragem do mapa da rede) */
+  matrixOnly?: boolean;
 }
 
 const MAIN: NavItem[] = [
@@ -31,6 +33,7 @@ const MAIN: NavItem[] = [
   { to: '/unidades', label: 'Unidades', short: 'Lojas', icon: <Store className="size-[18px]" />, hideForPromoter: true },
   { to: '/territorios', label: 'Territórios', icon: <Hexagon className="size-[18px]" />, cap: 'territory.manage', storeOnly: true },
   { to: '/relatorios', label: 'Relatórios', icon: <BarChart3 className="size-[18px]" />, cap: 'reports.view' },
+  { to: '/filtragem', label: 'Filtragem do mapa', short: 'Filtragem', icon: <ListFilter className="size-[18px]" />, cap: 'matrix.view', matrixOnly: true },
 ];
 const ADMIN: NavItem[] = [
   { to: '/usuarios', label: 'Usuários', icon: <Users className="size-[18px]" />, cap: 'users.manage' },
@@ -57,7 +60,7 @@ function useNav() {
     ];
     return { main: storeItems.filter(ok), admin: [] as NavItem[], account: ACCOUNT, view, matrix };
   }
-  const main = MAIN.filter(ok).filter((i) => !(matrix && i.storeOnly));
+  const main = MAIN.filter(ok).filter((i) => !(matrix && i.storeOnly) && !(!matrix && i.matrixOnly));
   // Gerente e divulgador continuam vendo os próprios aparelhos
   const admin = ADMIN.filter(ok);
   const devices = !matrix && !can('devices.manage') ? [{ ...ADMIN[1], cap: undefined }] : [];
