@@ -57,7 +57,7 @@ export default function FranchisorMap() {
   })), [areas.data]);
 
   // Folga para as lojas não ficarem embaixo do resumo e dos botões flutuantes
-  const fitPadding = useMemo(() => (window.innerWidth < 640 ? { top: 150, right: 50, bottom: 110, left: 40 } : { top: 150, right: 220, bottom: 110, left: 80 }), []);
+  const fitPadding = useMemo(() => (window.innerWidth < 640 ? { top: 210, right: 60, bottom: 110, left: 40 } : { top: 200, right: 220, bottom: 110, left: 80 }), []);
   const located = stores.filter((s) => s.location).length;
   const missing = stores.length - located;
   const t = d?.totals;
@@ -100,7 +100,7 @@ export default function FranchisorMap() {
         }} />
 
       {/* Resumo da rede */}
-      <div className="absolute left-3 top-3 right-16 sm:right-auto z-10 pointer-events-none">
+      <div className="absolute left-3 top-[calc(4.25rem+env(safe-area-inset-top))] right-16 sm:right-auto z-10 pointer-events-none">
         <div className="pointer-events-auto inline-flex flex-col rounded-2xl border border-line bg-panel/95 backdrop-blur shadow-lg px-4 py-3 max-w-full">
           <div className="text-[11px] uppercase tracking-wide text-ink-3">Painel Matriz{d ? ` · ${d.period.label}` : ''}</div>
           <div className="flex flex-wrap gap-x-5 gap-y-1 mt-1">
@@ -118,7 +118,7 @@ export default function FranchisorMap() {
       </div>
 
       {/* Botões do mapa (abaixo do zoom) */}
-      <div className="absolute right-3 top-[92px] z-10 flex flex-col items-end gap-2 pointer-events-none">
+      <div className="absolute right-3 top-[calc(9.5rem+env(safe-area-inset-top))] z-10 flex flex-col items-end gap-2 pointer-events-none">
         <button type="button" onClick={toggleAreas} aria-pressed={showAreas}
           className={cx(floatBtn, showAreas && 'bg-amarelo text-grafite border-amarelo hover:bg-amarelo')}>
           <Layers className="size-4" /> <span className="hidden sm:inline">Áreas anunciadas</span>
