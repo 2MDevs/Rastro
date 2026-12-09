@@ -19,6 +19,7 @@ import { integrationRouter } from './routes/integration';
 import { systemUpdateRouter } from './routes/systemUpdate';
 import { mapRouter, basemapRouter } from './routes/map';
 import { eventsHandler } from './services/realtime';
+import { gpsIngestRouter } from './routes/gpsIngest';
 
 /** Monta a aplicação Express (sem abrir porta): usada pelo servidor e pelos testes */
 export function createApp() {
@@ -71,6 +72,8 @@ export function createApp() {
   app.use('/api/stores', storesRouter);
   app.use('/api/territory', territoriesRouter);
   app.use('/api/campaigns', campaignsRouter);
+  // Sem login: apps e rastreadores externos (Traccar Client) enviam posições pelo identificador do aparelho
+  app.use('/api/gps', gpsIngestRouter);
   app.use('/api/tracking', trackingRouter);
   app.use('/api/devices', devicesRouter);
   app.use('/api/trackers', trackersRouter);

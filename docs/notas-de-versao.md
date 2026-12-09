@@ -108,3 +108,13 @@ As notas de cada atualização aparecem dentro do sistema (Sistema › Artefatos
 - **Espaço no começo ou no fim** da senha (comum com o teclado do celular) é ignorado.
 - Código por e-mail: se a pessoa sair para o e-mail ver o código e a tela recarregar ao voltar, ela continua no mesmo código (antes voltava para o login e o código mudava).
 - No celular, "Confiar neste dispositivo por 30 dias" já vem marcado, para não pedir o código toda vez.
+
+## Rastreamento pelo app gratuito Traccar Client (iPhone e Android)
+
+- O divulgador pode rastrear pelo **Traccar Client**, app gratuito da App Store e da Play Store, que envia o GPS **com a tela apagada**, inclusive no **iPhone**.
+- No **Modo campo**, o botão **Configurar Traccar Client** gera o identificador do celular e mostra a URL do servidor, com botões de copiar. Depois é só escolher **Rastrear com: Traccar Client** e tocar em **Iniciar percurso** / **Finalizar percurso**.
+- O RASTRO **só grava as posições entre Iniciar e Finalizar percurso**. O que o app enviar fora disso é descartado sem gravar.
+- Na tela da campanha (aba Percursos), a gestão vê o Traccar Client de cada responsável, com último contato e bateria, e pode **iniciar e finalizar o percurso** pela pessoa.
+- A posição aparece **ao vivo no mapa** como nos outros rastreamentos. Posições guardadas sem internet entram no percurso certo quando chegam.
+- Em Dispositivos, a administração pode cadastrar um Traccar Client para alguém e gerar um novo identificador.
+- Guia do divulgador: `docs/traccar-client.md`.
