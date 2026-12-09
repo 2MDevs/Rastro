@@ -136,11 +136,7 @@ body {
 .no-scrollbar { scrollbar-width: none; } .no-scrollbar::-webkit-scrollbar { display: none; }
 /* Área de trabalho da Matriz: sem régua de escala no mapa do fundo (os botões ocupam o canto) */
 .rs-immersive > .relative > div > .maplibregl-map .maplibregl-ctrl-scale { display: none; }
-/* Botão de configuração da barra da Matriz: invisível; ao passar o mouse "carrega" um anel e aparece */
-.rs-gear .rs-gear-icon { opacity: 0; transform: scale(.4) rotate(-120deg); transition: opacity .2s, transform .35s cubic-bezier(.2,.9,.3,1.3); }
-.rs-gear:hover .rs-gear-icon, .rs-gear:focus-visible .rs-gear-icon { opacity: 1; transform: none; transition-delay: .5s; }
-.rs-gear.is-open .rs-gear-icon { opacity: 1; transform: none; transition-delay: 0s; }
-.rs-gear:hover .rs-gear-load circle { animation: rs-gear-load .5s ease-out forwards, rs-gear-fade .25s .5s forwards; }
-@keyframes rs-gear-load { to { stroke-dashoffset: 0; } }
-@keyframes rs-gear-fade { to { opacity: 0; } }
-@media (hover: none) { .rs-gear .rs-gear-icon { opacity: 1; transform: none; } }
+/* Botão de configuração da barra da Matriz: invisível; aparece ao passar o mouse no lugar dele */
+.rs-gear { opacity: 0; transition: opacity .2s ease; }
+.rs-gear:hover, .rs-gear:focus-visible, .rs-gear.is-open { opacity: 1; }
+@media (hover: none) { .rs-gear { opacity: 1; } }

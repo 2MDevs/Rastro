@@ -81,7 +81,8 @@ export function NetworkBar({ config, onConfig, data }: { config: BarConfig; onCo
 
   return (
     <div ref={box} className="absolute left-1/2 -translate-x-1/2 top-0 z-20 flex flex-col items-center">
-      <div className="relative flex items-center gap-3 sm:gap-4 rounded-b-[22px] bg-[#0B0B0A] text-white pl-4 sm:pl-5 pr-2 pt-[calc(0.5rem+env(safe-area-inset-top))] pb-2 shadow-xl">
+      <div className="relative">
+      <div className="relative flex items-center gap-3 sm:gap-4 rounded-b-[22px] bg-[#0B0B0A] text-white px-4 sm:px-5 pt-[calc(0.5rem+env(safe-area-inset-top))] pb-2 shadow-xl">
         {/* cantos côncavos: a barra "escorre" da borda de cima, como na referência */}
         <span aria-hidden className="absolute top-0 -left-4 size-4" style={{ background: 'radial-gradient(circle at 0 100%, transparent 15.5px, #0B0B0A 16px)' }} />
         <span aria-hidden className="absolute top-0 -right-4 size-4" style={{ background: 'radial-gradient(circle at 100% 100%, transparent 15.5px, #0B0B0A 16px)' }} />
@@ -97,13 +98,11 @@ export function NetworkBar({ config, onConfig, data }: { config: BarConfig; onCo
             </div>
           );
         })}
-        {/* Configuração: invisível até o mouse chegar; aí "carrega" e aparece */}
+      </div>
+        {/* Configuração: botão separado, ao lado da barra; invisível até o mouse passar no lugar dele */}
         <button type="button" onClick={() => setOpen((v) => !v)} aria-label="Configurar indicadores e filtros" title="Configurar indicadores e filtros"
-          className={cx('rs-gear group relative size-9 shrink-0 rounded-full flex items-center justify-center', open && 'is-open')}>
-          <svg viewBox="0 0 36 36" className="rs-gear-load absolute inset-0 -rotate-90">
-            <circle cx="18" cy="18" r="15" fill="none" stroke="#F6D35C" strokeWidth="2.5" strokeLinecap="round" strokeDasharray="94.25" strokeDashoffset="94.25" />
-          </svg>
-          <span className="rs-gear-icon size-7 rounded-full bg-white text-[#0B0B0A] flex items-center justify-center"><Settings className="size-4" /></span>
+          className={cx('rs-gear absolute left-full top-[calc(0.5rem+env(safe-area-inset-top))] ml-5 size-10 rounded-full bg-[#0B0B0A] text-white shadow-xl flex items-center justify-center', open && 'is-open')}>
+          <Settings className="size-[18px]" />
         </button>
       </div>
 
