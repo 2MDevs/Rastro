@@ -127,7 +127,7 @@ const line = (coords: P[]) => ({ type: 'Feature' as const, properties: {}, geome
 
 type Actor = { story: Story; speed: number; source: string; pill: maplibregl.Marker };
 
-export default function LoginMap({ onReady, styleUrl = STYLE }: { onReady?: () => void; styleUrl?: string }) {
+export default function LoginMap({ onReady, onFail, styleUrl = STYLE }: { onReady?: () => void; onFail?: () => void; styleUrl?: string }) {
   const el = useRef<HTMLDivElement>(null);
   const [shown, setShown] = useState(false);
 
@@ -138,7 +138,7 @@ export default function LoginMap({ onReady, styleUrl = STYLE }: { onReady?: () =
     let m: MlMap;
     try {
       m = new maplibregl.Map({ container: el.current, style: styleUrl, bounds: VIEW, interactive: false, attributionControl: { compact: true }, fadeDuration: 0 });
-    } catch { return; } // sem WebGL: fica a ilustração
+    } catch { onFail?.(); return; } // sem WebGL: fica a ilustração
     const markers: maplibregl.Marker[] = [];
     const add = (mk: maplibregl.Marker) => { markers.push(mk); return mk.addTo(m); };
 
