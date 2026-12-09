@@ -46,6 +46,10 @@ export const SETTINGS: Record<string, SettingDef> = {
     label: 'Serviço de ruas (Overpass API)', group: 'map', kind: 'url', default: 'https://overpass-api.de/api/interpreter',
     help: 'Usado para buscar as ruas do OpenStreetMap dentro do território de uma campanha.',
   },
+  GOOGLE_MAPS_API_KEY: {
+    label: 'Chave da API do Google Maps (Places)', group: 'map', kind: 'secret', default: '',
+    help: 'Opcional. Com a chave, a busca de lojas e endereços usa o Google e traz o ponto exato da ficha da loja. Sem ela, usa o Nominatim.',
+  },
   NOMINATIM_URL: {
     label: 'Serviço de busca de endereços (Nominatim)', group: 'map', kind: 'url', default: 'https://nominatim.openstreetmap.org',
     help: 'O serviço público aceita no máximo 1 busca por segundo. O RASTRO respeita esse limite.',
@@ -301,6 +305,7 @@ export const ENV_READONLY = [
   { key: 'BASEMAP_PMTILES_FILE', secret: false },
   { key: 'OVERPASS_URL', secret: false },
   { key: 'NOMINATIM_URL', secret: false },
+  { key: 'GOOGLE_MAPS_API_KEY', secret: true },
 ];
 
 export function envReadonlySummary() {
