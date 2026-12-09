@@ -1,7 +1,7 @@
 import { FormEvent, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { Plus, Store as StoreIcon, MapPin, Pencil, Crosshair, LayoutDashboard, LocateFixed, Loader2 } from 'lucide-react';
-import { ApiError, patch, post, put } from '../lib/api';
+import { ApiError, get, patch, post, put } from '../lib/api';
 import { parseCoords } from '../lib/coords';
 import { useAuth } from '../lib/auth';
 import { relative } from '../lib/format';
@@ -75,6 +75,19 @@ export function StoreForm({ store, onClose, onSaved }: { store: Store | null; on
   const coordParsed = parseCoords(coordText);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Busca da loja pelo nome e endereço (Google, quando a chave está configurada na Integração)
+  const [found, setFound] = useState<{ label: string; lat: number; lng: number }[] | null>(null);
+  const [searching, setSearching] = useState(false);
+
+  async function searchPlace() {
+    const q = [name, address].map((t) => t.trim()).filter(Boolean).join(', ');
+    if (q.length < 4) { setError('Preencha o nome e o endereço da loja para buscar.'); return; }
+    setError(null); setSearching(true);
+    try {
+      const r = await get<{ label: string; lat: number; lng: number }[]>(`/api/map/geocode?${new URLSearchParams({ q })}`);
+      setFound(r);
+    } catch (err) { setError(err instanceof ApiError ? err.message : 'Não foi possível buscar.'); } finally { setSearching(false); }
+  }
   const [focusKey, setFocusKey] = useState(0);
   // Localização atual pelo GPS do aparelho (a pessoa está dentro da loja)
   const [gps, setGps] = useState<{ accuracy: number; at: number } | null>(null);
@@ -173,6 +186,20 @@ export function StoreForm({ store, onClose, onSaved }: { store: Store | null; on
               Localização atual capturada com precisão de <strong>± {Math.round(gps.accuracy)} m</strong>. Confira se o marcador está em cima da loja.
               {gps.accuracy > 100 && ' A precisão está baixa: vai ser salva como "marcada no mapa". Para melhorar, vá perto da porta e tente de novo.'}
             </Notice></div>
+          )}
+          <Button type="button" variant="secondary" className="w-full mb-2" loading={searching} icon={<MapPin className="size-4" />} onClick={searchPlace}>
+            Buscar a loja pelo nome e endereço
+          </Button>
+          {found && (
+            <div className="mb-2 rounded-xl border border-line divide-y divide-line">
+              {found.length === 0 && <p className="p-2 text-xs text-ink-3">Nada encontrado. Cole as coordenadas abaixo ou marque no mapa.</p>}
+              {found.map((f, i) => (
+                <button key={i} type="button" className="block w-full text-left p-2 text-xs hover:bg-panel-2"
+                  onClick={() => { setLocation({ lat: f.lat, lng: f.lng }); setGps(null); setPicking(false); setFound(null); setFocusKey((k) => k + 1); }}>
+                  {f.label}
+                </button>
+              ))}
+            </div>
           )}
           <p className="text-xs text-ink-3 mb-2">Ou cole as coordenadas do Google Maps:</p>
           <div className="flex gap-2">

@@ -113,7 +113,35 @@ function throttle<T>(fn: () => Promise<T>): Promise<T> {
 
 export interface GeocodeResult { label: string; lat: number; lng: number; type: string }
 
+/** Busca no Google (Places API New, Text Search): acha a ficha da loja e devolve o ponto exato dela */
+async function googleSearch(q: string, key: string): Promise<GeocodeResult[]> {
+  let resp: Response;
+  try {
+    resp = await fetchWithTimeout('https://places.googleapis.com/v1/places:searchText', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Goog-Api-Key': key,
+        'X-Goog-FieldMask': 'places.displayName,places.formattedAddress,places.location,places.primaryType',
+      },
+      body: JSON.stringify({ textQuery: q, languageCode: 'pt-BR', regionCode: 'BR', pageSize: 6 }),
+    }, 12_000);
+  } catch {
+    throw new HttpError(504, 'A busca do Google não respondeu. Você também pode clicar no mapa para marcar o local.');
+  }
+  if (!resp.ok) throw new HttpError(502, 'A busca do Google recusou o pedido. Confira a chave na tela Integração.');
+  const data = (await resp.json().catch(() => ({}))) as any;
+  return (data.places ?? [])
+    .filter((p: any) => Number.isFinite(p?.location?.latitude) && Number.isFinite(p?.location?.longitude))
+    .map((p: any) => ({
+      label: [p.displayName?.text, p.formattedAddress].filter(Boolean).join(' · ').slice(0, 300),
+      lat: p.location.latitude, lng: p.location.longitude, type: String(p.primaryType || 'google'),
+    }));
+}
+
 export async function geocode(q: string): Promise<GeocodeResult[]> {
+  const googleKey = (await getValue('GOOGLE_MAPS_API_KEY')).trim();
+  if (googleKey) return googleSearch(q, googleKey);
   const base = (await getValue('NOMINATIM_URL')).replace(/\/$/, '');
   if (!base) throw new HttpError(503, 'O serviço de busca de endereços não está configurado na tela Integração.');
   return throttle(async () => {
