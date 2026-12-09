@@ -37,7 +37,7 @@ export const MAP_COLORS = {
 
 export type LayerKey = 'stores' | 'areas' | 'streets' | 'routes' | 'pois' | 'live';
 
-export interface MapStore { id: string; name: string; code: string; location: LatLng | null; selected?: boolean }
+export interface MapStore { id: string; name: string; code: string; location: LatLng | null; selected?: boolean; /** pessoas em campo agora (selo verde no marcador) */ live?: number }
 export interface MapFeature { type: 'Feature'; geometry: any; properties: Record<string, any> }
 export interface Selection { kind: 'store' | 'area' | 'street' | 'route' | 'poi' | 'live' | 'candidate'; props: Record<string, any>; lngLat?: [number, number] }
 
@@ -53,6 +53,8 @@ export interface MapViewProps {
   onSelect?: (s: Selection | null) => void;
   /** muda o valor para reenquadrar o mapa nos dados */
   fitKey?: string | number;
+  /** folga nas bordas ao reenquadrar (para não ficar embaixo de botões flutuantes) */
+  fitPadding?: number | { top: number; right: number; bottom: number; left: number };
   focus?: { center: LatLng; zoom?: number; key: string | number } | null;
   /** desenho de perímetro */
   drawing?: boolean;
@@ -63,6 +65,10 @@ export interface MapViewProps {
   picking?: boolean;
   onPick?: (p: LatLng) => void;
   pickMarker?: LatLng | null;
+  /** resumo mostrado ao passar o mouse sobre a loja */
+  storeTooltip?: (storeId: string) => ReactNode;
+  /** nome de quem está em campo ao lado do ponto ao vivo */
+  liveLabels?: boolean;
   className?: string;
   children?: ReactNode;
 }
@@ -286,6 +292,9 @@ export function MapView(props: MapViewProps) {
       'circle-radius': ['interpolate', ['exponential', 2], ['zoom'], 10, ['*', ['coalesce', ['get', 'accuracyM'], 0], 0.01], 20, ['*', ['coalesce', ['get', 'accuracyM'], 0], 10]],
       'circle-color': MAP_COLORS.live, 'circle-opacity': 0.12 } });
     m.addLayer({ id: 'live-dot', type: 'circle', source: 'rs-live', paint: { 'circle-radius': 7, 'circle-color': ['case', ['get', 'stale'], '#85827A', MAP_COLORS.live], 'circle-stroke-color': '#FFFFFF', 'circle-stroke-width': 2 } });
+    if (propsRef.current.liveLabels) m.addLayer({ id: 'live-label', type: 'symbol', source: 'rs-live', minzoom: 11,
+      layout: { 'text-field': ['get', 'userName'], 'text-font': ['Noto Sans Regular'], 'text-size': 11, 'text-offset': [0, 1.3], 'text-anchor': 'top', 'text-allow-overlap': true },
+      paint: { 'text-color': theme === 'dark' ? '#9DB8FF' : MAP_COLORS.live, 'text-halo-color': theme === 'dark' ? '#1D1D1B' : '#FFFFFF', 'text-halo-width': 1.5 } });
     m.addLayer({ id: 'draw-fill', type: 'fill', source: 'rs-draw', filter: ['==', '$type', 'Polygon'], paint: { 'fill-color': MAP_COLORS.draw, 'fill-opacity': 0.12 } });
     m.addLayer({ id: 'draw-line', type: 'line', source: 'rs-draw', filter: ['in', '$type', 'Polygon', 'LineString'], paint: { 'line-color': MAP_COLORS.draw, 'line-width': 2 } });
     m.addLayer({ id: 'draw-points', type: 'circle', source: 'rs-draw', filter: ['==', '$type', 'Point'], paint: { 'circle-radius': 5, 'circle-color': '#1D1D1B', 'circle-stroke-color': MAP_COLORS.draw, 'circle-stroke-width': 2 } });
@@ -363,13 +372,32 @@ export function MapView(props: MapViewProps) {
             const cur = (propsRef.current.stores ?? []).find((x) => x.id === s.id);
             propsRef.current.onSelect?.({ kind: 'store', props: { id: s.id, name: cur?.name, code: cur?.code } });
           });
+          // Resumo ao passar o mouse (só quando a tela pede)
+          let popup: maplibregl.Popup | null = null;
+          let popupRoot: Root | null = null;
+          node.addEventListener('mouseenter', () => {
+            const render = propsRef.current.storeTooltip;
+            if (!render || popup) return;
+            const box = document.createElement('div');
+            popupRoot = createRoot(box);
+            popupRoot.render(<>{render(s.id)}</>);
+            popup = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: [0, -52], maxWidth: '300px', className: 'rs-store-tip' })
+              .setLngLat(mk.getLngLat()).setDOMContent(box).addTo(m);
+          });
+          node.addEventListener('mouseleave', () => {
+            popup?.remove(); popup = null;
+            const r = popupRoot; popupRoot = null; if (r) setTimeout(() => r.unmount());
+          });
           entry = { m: mk, root };
           markers.current.set(s.id, entry);
         }
         entry.m.setLngLat([s.location.lng, s.location.lat]);
         entry.root.render(
           <div className="flex flex-col items-center" style={{ transform: s.selected ? 'scale(1.15)' : undefined }}>
-            <div className="rounded-full bg-grafite p-1.5 border-2 border-amarelo shadow-lg"><Symbol size={22} /></div>
+            <div className="relative rounded-full bg-grafite p-1.5 border-2 border-amarelo shadow-lg">
+              <Symbol size={22} />
+              {!!s.live && <span className="absolute -top-1.5 -right-2 min-w-5 h-5 px-1 rounded-full bg-[#2563EB] text-white text-[10px] font-bold flex items-center justify-center border-2 border-white" title={`${s.live} em campo agora`}>{s.live}</span>}
+            </div>
             <div className="mt-1 rounded-md bg-grafite/90 px-1.5 py-0.5 text-[10px] font-semibold text-white whitespace-nowrap">{s.name}</div>
           </div>
         );
@@ -400,7 +428,7 @@ export function MapView(props: MapViewProps) {
     const duration = fittedOnce.current ? 600 : 0;
     fittedOnce.current = true;
     if (coords.length === 1) m.jumpTo({ center: coords[0], zoom: 15 });
-    else m.fitBounds(b, { padding: 60, maxZoom: 16, duration });
+    else m.fitBounds(b, { padding: fitData.fitPadding ?? 60, maxZoom: 16, duration });
   }, [ready, props.fitKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {

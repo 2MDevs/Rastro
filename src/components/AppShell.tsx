@@ -210,6 +210,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       </div>
     </div>
   ) : null;
+  // Mapa e painel da Matriz (mapa em tela cheia) ocupam a área toda, sem margens
+  const immersive = loc.pathname === '/' && matrix && !view;
   const fullBleed = loc.pathname === '/mapa';
 
   const sidebar = (onNavigate?: () => void) => (
@@ -242,6 +244,29 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="text-[11px] text-ink-3 mt-1 line-clamp-2" title={scope}>{scope}</div>
         <button onClick={logout} className="mt-2 inline-flex items-center gap-1.5 text-xs text-ink-2 hover:text-danger"><LogOut className="size-3.5" /> Sair</button>
       </div>
+    </div>
+  );
+
+  if (immersive) return (
+    <div className="relative h-full rs-immersive">
+      {/* Painel da Matriz: mapa ocupa tudo; cabeçalho de vidro por cima e menu em janela flutuante */}
+      <header className="pt-safe absolute top-0 inset-x-0 z-30 border-b border-white/10 bg-panel/55 backdrop-blur-md backdrop-saturate-150 no-print">
+        <div className="h-14 flex items-center gap-2 px-3 sm:px-4">
+          <button type="button" onClick={() => setMenu((v) => !v)} aria-expanded={menu} aria-label="Abrir menu"
+            className={cx('inline-flex items-center gap-2 rounded-xl pl-2 pr-3 h-10 transition-colors', menu ? 'bg-amarelo text-grafite' : 'hover:bg-panel-2/70 text-ink')}>
+            <LayoutGrid className="size-[18px]" />
+            <span className="hidden sm:block"><Logo height={22} /></span>
+            <span className="sm:hidden font-bold tracking-[0.18em] text-sm">RASTRO</span>
+          </button>
+          <div className="hidden md:block text-sm text-ink-3 truncate ml-2">{scope}</div>
+          <div className="flex-1" />
+          <ConnectionIndicator />
+          <UpdateBell />
+          <ThemeToggle />
+        </div>
+      </header>
+      <main className="absolute inset-0">{children}</main>
+      {menu && <StartMenu items={main} admin={admin} account={account} scope={scope} onClose={() => setMenu(false)} />}
     </div>
   );
 
@@ -298,6 +323,51 @@ export function AppShell({ children }: { children: ReactNode }) {
           </aside>
         </div>
       )}
+    </div>
+  );
+}
+
+/** Menu do Painel da Matriz: janela flutuante sobre o mapa, como o menu Iniciar do Windows */
+function StartMenu({ items, admin, account, scope, onClose }: { items: NavItem[]; admin: NavItem[]; account: NavItem; scope: string; onClose: () => void }) {
+  const { user, logout } = useAuth();
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, [onClose]);
+  const tile = (i: NavItem) => (
+    <NavLink key={i.to} to={i.to} end={i.to === '/'} onClick={onClose}
+      className={({ isActive }) => cx('flex flex-col items-center justify-center gap-2 rounded-xl px-2 py-3 text-center text-[12px] leading-tight min-h-[84px] transition-colors',
+        isActive ? 'bg-amarelo text-grafite font-semibold' : 'text-ink-2 hover:bg-panel-2 hover:text-ink')}>
+      <span className="[&>svg]:size-6">{i.icon}</span><span>{i.label}</span>
+    </NavLink>
+  );
+  return (
+    <div className="fixed inset-0 z-40" onClick={onClose}>
+      <div role="dialog" aria-label="Menu" onClick={(e) => e.stopPropagation()}
+        className="absolute left-3 top-[calc(4rem+env(safe-area-inset-top))] w-[min(560px,calc(100vw-1.5rem))] max-h-[calc(100dvh-5.5rem)] flex flex-col rounded-2xl border border-line bg-panel/90 backdrop-blur-xl shadow-2xl rs-start-in">
+        <div className="flex-1 overflow-y-auto scroll-thin p-4 space-y-4">
+          <section>
+            <div className="px-1 pb-2 text-[11px] uppercase tracking-wide text-ink-3">Fixados</div>
+            <div className="grid grid-cols-3 sm:grid-cols-4 gap-1">{items.map(tile)}</div>
+          </section>
+          {admin.length > 0 && (
+            <section>
+              <div className="px-1 pb-2 text-[11px] uppercase tracking-wide text-ink-3">Administração</div>
+              <div className="grid grid-cols-3 sm:grid-cols-4 gap-1">{admin.map(tile)}</div>
+            </section>
+          )}
+        </div>
+        <div className="flex items-center gap-3 border-t border-line bg-panel-2/70 rounded-b-2xl px-4 py-3">
+          <div className="size-9 shrink-0 rounded-full bg-amarelo text-grafite flex items-center justify-center text-sm font-bold">{(user?.name ?? '?').slice(0, 1)}</div>
+          <div className="flex-1 min-w-0">
+            <div className="text-sm font-medium text-ink truncate">{user?.name}</div>
+            <div className="text-xs text-ink-3 truncate">{user?.roleLabel} · {scope}</div>
+          </div>
+          <NavLink to={account.to} onClick={onClose} className="inline-flex items-center gap-1.5 rounded-lg px-2.5 h-9 text-xs text-ink-2 hover:bg-panel-2 hover:text-ink" title={account.label}><ShieldCheck className="size-4" /><span className="hidden sm:inline">Conta</span></NavLink>
+          <button type="button" onClick={logout} className="inline-flex items-center gap-1.5 rounded-lg px-2.5 h-9 text-xs text-ink-2 hover:bg-panel-2 hover:text-danger"><LogOut className="size-4" />Sair</button>
+        </div>
+      </div>
     </div>
   );
 }
