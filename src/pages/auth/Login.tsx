@@ -7,39 +7,82 @@ import { Button, Checkbox, ErrorBox, Notice } from '../../components/ui';
 
 // O mapa (MapLibre) carrega depois do formulário, para a tela abrir rápido
 const LoginMap = lazy(() => import('./LoginMap'));
+const FLYERS_PER_KM = 140; // igual ao LoginMap (fica aqui para não carregar o mapa junto com o formulário)
+const nf = new Intl.NumberFormat('pt-BR');
 
 const MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
 
-/** Pin do mapa ilustrativo (o símbolo da marca, com o furo na cor do fundo) */
-function MapPin({ x, y, w, color }: { x: number; y: number; w: number; color: string }) {
-  const h = (w * 52) / 40;
+/** Ilustração (decorativa, sem dados) que aparece enquanto o mapa real carrega, ou se ele não carregar:
+ *  um bairro visto de longe, com os trechos que os panfleteiros já percorreram */
+const ILLU = (() => {
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const W = 1600, H = 1000, cols = 34, rows = 24;
+  const xs = Array.from({ length: cols + 1 }, (_, i) => i * (W / cols) + (rnd() - 0.5) * 14);
+  const ys = Array.from({ length: rows + 1 }, (_, j) => j * (H / rows) + (rnd() - 0.5) * 12);
+  const P = (i: number, j: number) => `${(xs[i] + j * 1.6).toFixed(1)} ${(ys[j] + i * 0.9).toFixed(1)}`;
+  const streets: string[] = [];
+  for (let j = 0; j <= rows; j++) streets.push(`M${P(0, j)} L${P(cols, j)}`);
+  for (let i = 0; i <= cols; i++) streets.push(`M${P(i, 0)} L${P(i, rows)}`);
+  // percursos: andam quadra a quadra pelas ruas
+  const walk = (i: number, j: number, steps: number) => {
+    let d = `M${P(i, j)}`, dir = Math.floor(rnd() * 4);
+    const pts: [number, number][] = [P(i, j).split(' ').map(Number) as [number, number]];
+    for (let k = 0; k < steps; k++) {
+      if (rnd() < 0.35) dir = (dir + (rnd() < 0.5 ? 1 : 3)) % 4;
+      const ni = i + [1, 0, -1, 0][dir], nj = j + [0, 1, 0, -1][dir];
+      if (ni < 1 || nj < 1 || ni > cols - 1 || nj > rows - 1) { dir = (dir + 2) % 4; continue; }
+      i = ni; j = nj; d += ` L${P(i, j)}`;
+      pts.push(P(i, j).split(' ').map(Number) as [number, number]);
+    }
+    return { d, pts };
+  };
+  // cada pessoa aparece longe do cartão, do topo e dos números (a 3 primeiras também cabem no celular)
+  const anchors: [number, number][] = [[660, 250], [930, 330], [780, 420], [380, 330], [1260, 330], [240, 600], [1360, 640]];
+  const done = anchors.map(([ax, ay]) => {
+    const w = walk(Math.round(ax / (W / cols)) + Math.floor(rnd() * 5) - 2, Math.round(ay / (H / rows)) + Math.floor(rnd() * 5) - 2, 28);
+    const [x, y] = w.pts.reduce((b, p) => (Math.hypot(p[0] - ax, p[1] - ay) < Math.hypot(b[0] - ax, b[1] - ay) ? p : b));
+    return { d: w.d, x, y };
+  });
+  const plan = walk(17, 8, 30).d;
+  return { W, H, streets, done, plan };
+})();
+
+// Pessoas fictícias (a tela de login é pública): mesmas do mapa ao vivo
+const CREW_ILLU = [
+  { name: 'Ana', color: '#F6D35C' }, { name: 'Bruno', color: '#8FD3C1' }, { name: 'Carla', color: '#F0A27A' }, { name: 'Diego', color: '#A9B8F5' },
+  { name: 'Eduarda', color: '#E7A6D3' }, { name: 'Felipe', color: '#B8D98A' }, { name: 'Gabi', color: '#F5C27A' },
+];
+
+/** Etiqueta com avatar e nome, com a ponta no fim do percurso */
+function CrewPin({ x, y, person }: { x: number; y: number; person: { name: string; color: string } }) {
+  const w = 44 + person.name.length * 9.5;
   return (
-    <svg x={x} y={y} width={w} height={h} viewBox="0 0 40 52">
-      <path d="M20 1C9.5 1 1 9.3 1 19.7 1 33 20 51 20 51s19-18 19-31.3C39 9.3 30.5 1 20 1Z" fill={color} />
-      <circle cx="20" cy="19" r="7.5" fill="none" stroke="#1E1D1A" strokeWidth="4" />
-      <path d="M11 32 29 10" stroke="#1E1D1A" strokeWidth="3.5" strokeLinecap="round" />
-    </svg>
+    <g transform={`translate(${x} ${y}) scale(1.35)`}>
+      <circle r="6" fill="#F4F2EA" stroke="#0B0B0A" strokeWidth="3" />
+      <path d="M0 -6 V-16" stroke="#F4F2EA" strokeOpacity=".5" strokeWidth="2" />
+      <g transform={`translate(${-w / 2} -48)`}>
+        <rect width={w} height="32" rx="16" fill="#141413" fillOpacity=".9" stroke="#FFFFFF" strokeOpacity=".12" />
+        <circle cx="16" cy="16" r="12" fill={person.color} />
+        <circle cx="16" cy="13" r="4.4" fill="#151514" fillOpacity=".78" />
+        <path d="M7.5 25c1.4-4.2 4.6-5.6 8.5-5.6s7.1 1.4 8.5 5.6" fill="#151514" fillOpacity=".78" />
+        <text x="34" y="21" fill="#F4F2EA" fontSize="14" fontWeight="600" fontFamily="Poppins, system-ui, sans-serif">{person.name}</text>
+      </g>
+    </g>
   );
 }
 
-/** Ilustração (decorativa, sem dados) que aparece enquanto o mapa real carrega, ou se ele não carregar */
 function FieldMap() {
   return (
-    <svg className="absolute inset-0 w-full h-full" viewBox="0 0 640 728" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-      <rect width="640" height="728" fill="#1E1D1A" />
-      <g stroke="#2F2E29" strokeWidth="10" fill="none" strokeLinecap="round">
-        <path d="M-20 140 C160 120 260 220 660 180" /><path d="M-20 420 C200 380 360 470 660 430" />
-        <path d="M120 -20 C140 200 90 420 150 760" /><path d="M430 -20 C400 240 480 500 420 760" />
+    <svg className="absolute inset-0 w-full h-full" viewBox={`0 0 ${ILLU.W} ${ILLU.H}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <rect width={ILLU.W} height={ILLU.H} fill="#1A1A18" />
+      <g stroke="#2A2925" strokeWidth="2" fill="none">{ILLU.streets.map((d, k) => <path key={k} d={d} />)}</g>
+      <g stroke="#34332D" strokeWidth="7" fill="none" strokeLinecap="round">
+        <path d="M-40 760 C 400 700, 800 520, 1640 380" /><path d="M520 -40 C 560 300, 470 640, 600 1040" /><path d="M1180 -40 C 1120 400, 1260 700, 1200 1040" />
       </g>
-      <g stroke="#282722" strokeWidth="3" fill="none">
-        <path d="M-20 290H660" /><path d="M-20 560H660" /><path d="M280 -20V760" /><path d="M560 -20V760" /><path d="M0 40 640 680" />
-      </g>
-      <path d="M60 640 C200 600 220 480 280 430 S420 360 470 260 S560 140 600 90" stroke="#F6D35C" strokeWidth="3" fill="none" strokeLinecap="round" />
-      <path d="M90 120 C180 170 230 260 300 300 S380 470 520 560" stroke="#F6D35C" strokeWidth="2" strokeDasharray="2 7" strokeLinecap="round" fill="none" opacity=".7" />
-      <circle cx="280" cy="430" r="40" fill="#F6D35C" opacity=".08" />
-      <MapPin x={268} y={398} w={24} color="#F6D35C" />
-      <MapPin x={461} y={232} w={18} color="#F4F2EA" />
-      <MapPin x={291} y={275} w={18} color="#F4F2EA" />
+      <g stroke="#F6D35C" strokeWidth="3" fill="none" strokeLinejoin="round" strokeLinecap="round" opacity=".55">{ILLU.done.map((w, k) => <path key={k} d={w.d} />)}</g>
+      <path d={ILLU.plan} stroke="#F4F2EA" strokeWidth="2.5" strokeDasharray="2 8" strokeLinecap="round" fill="none" opacity=".6" />
+      {ILLU.done.map((w, k) => <CrewPin key={k} x={w.x} y={w.y} person={CREW_ILLU[k % CREW_ILLU.length]} />)}
     </svg>
   );
 }
@@ -54,6 +97,23 @@ function Field({ label, icon, invalid, children }: { label: string; icon: React.
         {children}
       </div>
     </label>
+  );
+}
+
+function Stat({ value, unit, label, className = '' }: { value: string; unit?: string; label: string; className?: string }) {
+  return (
+    <div className={`rounded-xl border border-white/10 bg-[#141413]/70 backdrop-blur-md px-3 py-2 sm:px-4 sm:py-2.5 text-right ${className}`}>
+      <div className="text-[17px] sm:text-[22px] font-semibold leading-none text-white tabular-nums">{value}{unit && <span className="ml-1 text-[12px] sm:text-[13px] font-medium text-amarelo">{unit}</span>}</div>
+      <div className="mt-1 text-[10px] sm:text-[11px] uppercase tracking-[.08em] text-[#A8A497]">{label}</div>
+    </div>
+  );
+}
+
+function FieldError({ children }: { children: React.ReactNode }) {
+  return (
+    <p id="login-erro" role="alert" className="flex items-start gap-1.5 mt-1.5 text-[12.5px] leading-snug text-[#F08B7A]">
+      <AlertCircle className="size-4 shrink-0 mt-px" />{children}
+    </p>
   );
 }
 
@@ -83,6 +143,12 @@ export default function Login() {
   const [email, setEmail] = useState(saved?.email ?? '');
   const [password, setPassword] = useState('');
   const [show, setShow] = useState(false);
+  // valores da ilustração até o mapa ao vivo começar a contar (o mapa já abre com ~6 percursos feitos)
+  const [stats, setStats] = useState({ km: 15.6, people: 7 });
+  // Login em dois passos: primeiro o e-mail (confere se o usuário existe), depois a senha
+  const [identified, setIdentified] = useState(false);
+  const emailRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
@@ -99,14 +165,25 @@ export default function Login() {
     return () => clearTimeout(t);
   }, [resendIn]);
   useEffect(() => { if (step === 'code') codeRef.current?.focus(); }, [step]);
+  useEffect(() => { if (identified) passwordRef.current?.focus(); }, [identified]);
 
   const fail = (err: unknown) => setError(err instanceof ApiError ? err.message : 'Não foi possível entrar agora.');
 
   async function submitLogin(e: FormEvent) {
     e.preventDefault();
     // O botão fica sempre amarelo cheio (desativado ele parecia quebrado): a falta de dado vira aviso no campo
-    if (!email.trim() || !password) { setInfo(null); setError('Preencha o e-mail e a senha para entrar.'); return; }
-    setBusy(true); setError(null); setInfo(null);
+    setInfo(null);
+    if (!identified) {
+      if (!email.trim()) { setError('Digite o seu e-mail para continuar.'); return; }
+      setBusy(true); setError(null);
+      try {
+        await post('/api/auth/check-email', { email: email.trim() });
+        setIdentified(true);
+      } catch (err) { fail(err); } finally { setBusy(false); }
+      return;
+    }
+    if (!password) { setError('Digite a sua senha para entrar.'); return; }
+    setBusy(true); setError(null);
     try {
       const r = await post('/api/auth/login', { email: email.trim(), password });
       if (r.require2FA) {
@@ -154,13 +231,15 @@ export default function Login() {
   }
 
   const title = step === 'code' ? 'Confirme que é você.' : step === 'forgot' ? 'Vamos criar uma nova senha.' : 'Bom te ver de novo.';
-  const loginError = step === 'login' && !!error;
+  // o erro aparece embaixo do campo do passo atual
+  const emailError = step === 'login' && !identified && !!error;
+  const passwordError = step === 'login' && identified && !!error;
 
   return (
     <div className="relative min-h-full flex flex-col bg-[#0B0B0A] text-[#F4F2EA] overflow-hidden" data-theme="dark">
       {/* Fundo: ilustração enquanto o mapa real carrega (e se ele não carregar) */}
       <div className="absolute inset-0" aria-hidden="true"><FieldMap /></div>
-      <Suspense fallback={null}><LoginMap /></Suspense>
+      <Suspense fallback={null}><LoginMap onStats={setStats} /></Suspense>
       {/* Escurece as bordas e o rodapé para o cartão e o texto ficarem legíveis */}
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_35%,rgba(11,11,10,0)_0%,rgba(11,11,10,.35)_55%,rgba(11,11,10,.85)_100%)]" aria-hidden="true" />
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-2/3 bg-[linear-gradient(180deg,rgba(11,11,10,0)_0%,rgba(11,11,10,.75)_70%,#0B0B0A_100%)]" aria-hidden="true" />
@@ -168,10 +247,11 @@ export default function Login() {
       {/* Topo: marca e legenda do mapa */}
       <header className="relative z-10 flex items-start justify-between gap-4 px-6 pt-[max(1.5rem,env(safe-area-inset-top))] lg:px-10 lg:pt-8">
         <Logo height={28} className="text-white" />
-        <div className="hidden sm:flex flex-col items-end gap-1.5 text-[11px] tracking-[.04em] text-[#A8A497]" style={{ fontFamily: MONO }}>
-          <span className="flex items-center gap-2"><i className="inline-block w-5 h-[3px] rounded bg-amarelo" />PERCORRIDO</span>
-          <span className="flex items-center gap-2"><i className="inline-block w-5 border-t-2 border-dotted border-[#F4F2EA]/70" />PLANEJADO</span>
-          <span className="mt-1 text-[#6F6C64]">SIMULAÇÃO · MAPA © OPENSTREETMAP</span>
+        {/* Números da simulação, contando junto com o mapa */}
+        <div className={`flex gap-2 sm:gap-3`} aria-hidden="true">
+          <Stat value={stats.km.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} unit="km" label="percorridos" />
+          <Stat value={nf.format(Math.round(stats.km * FLYERS_PER_KM))} label="panfletos" />
+          <Stat value={String(stats.people)} label="em campo" className="hidden sm:block" />
         </div>
       </header>
 
@@ -182,31 +262,40 @@ export default function Login() {
 
           {step === 'login' && (
             <form onSubmit={submitLogin} className="mt-2.5" noValidate>
-              <p className="text-[#9D9A90] text-sm lg:text-[15px] mb-6 lg:mb-8 max-w-[340px]">Entre para planejar territórios e acompanhar suas equipes em campo.</p>
+              <p className="text-[#9D9A90] text-sm lg:text-[15px] mb-6 lg:mb-8 max-w-[340px]">
+                {identified ? 'Agora digite a sua senha.' : 'Entre para planejar territórios e acompanhar suas equipes em campo.'}
+              </p>
               {info && <div className="mb-4"><Notice tone="ok">{info}</Notice></div>}
               <div className="space-y-3.5 lg:space-y-4">
-                <Field label="E-mail" icon={<Mail className="size-[18px]" />} invalid={loginError}>
-                  <input className={inputCls} type="email" inputMode="email" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="nome@empresa.com.br" value={email} onChange={(e) => setEmail(e.target.value)} required aria-invalid={loginError} />
-                </Field>
                 <div>
-                  <Field label="Senha" icon={<Lock className="size-[18px]" />} invalid={loginError}>
-                    <input className={inputCls} type={show ? 'text' : 'password'} autoComplete="current-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="••••••••" value={password} onChange={(e) => setPassword(e.target.value)} required aria-invalid={loginError} aria-describedby={loginError ? 'login-erro' : undefined} />
-                    <button type="button" onClick={() => setShow((s) => !s)} className="text-[#77746B] hover:text-white" aria-label={show ? 'Ocultar senha' : 'Mostrar senha'}>
-                      {show ? <EyeOff className="size-[18px]" /> : <Eye className="size-[18px]" />}
-                    </button>
+                  <Field label="E-mail" icon={<Mail className="size-[18px]" />} invalid={emailError}>
+                    <input ref={emailRef} className={inputCls} type="email" inputMode="email" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="nome@empresa.com.br"
+                      value={email} onChange={(e) => { setEmail(e.target.value); if (identified) { setIdentified(false); setPassword(''); } if (error) setError(null); }}
+                      required aria-invalid={emailError} aria-describedby={emailError ? 'login-erro' : undefined} />
+                    {identified && (
+                      <button type="button" onClick={() => { setIdentified(false); setPassword(''); setError(null); setTimeout(() => emailRef.current?.focus()); }} className="text-[13px] text-[#9D9A90] hover:text-amarelo">Trocar</button>
+                    )}
                   </Field>
-                  {loginError && (
-                    <p id="login-erro" role="alert" className="flex items-start gap-1.5 mt-1.5 text-[12.5px] leading-snug text-[#F08B7A]">
-                      <AlertCircle className="size-4 shrink-0 mt-px" />{error}
-                    </p>
-                  )}
+                  {emailError && <FieldError>{error}</FieldError>}
                 </div>
+                {identified && (
+                  <div>
+                    <Field label="Senha" icon={<Lock className="size-[18px]" />} invalid={passwordError}>
+                      <input ref={passwordRef} className={inputCls} type={show ? 'text' : 'password'} autoComplete="current-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="••••••••"
+                        value={password} onChange={(e) => { setPassword(e.target.value); if (error) setError(null); }} required aria-invalid={passwordError} aria-describedby={passwordError ? 'login-erro' : undefined} />
+                      <button type="button" onClick={() => setShow((s) => !s)} className="text-[#77746B] hover:text-white" aria-label={show ? 'Ocultar senha' : 'Mostrar senha'}>
+                        {show ? <EyeOff className="size-[18px]" /> : <Eye className="size-[18px]" />}
+                      </button>
+                    </Field>
+                    {passwordError && <FieldError>{error}</FieldError>}
+                  </div>
+                )}
               </div>
               <div className="flex justify-end mt-2 mb-5 lg:mb-6">
                 <button type="button" onClick={() => { setStep('forgot'); setError(null); setInfo(null); }} className={linkCls}>Esqueceu a senha?</button>
               </div>
               <Button type="submit" variant="primary" loading={busy} className={primaryCls}>
-                Entrar <ArrowRight className="size-[18px]" />
+                {identified ? 'Entrar' : 'Continuar'} <ArrowRight className="size-[18px]" />
               </Button>
               <p className="mt-5 text-[13px] text-[#9D9A90] text-center">Ainda não tem acesso? Peça ao gestor da sua equipe.</p>
             </form>

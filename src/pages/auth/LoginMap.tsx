@@ -8,11 +8,37 @@ import maplibregl, { GeoJSONSource, Map as MlMap } from 'maplibre-gl';
  */
 const STYLE = 'https://tiles.openfreemap.org/styles/dark';
 const START: [number, number] = [-43.5625, -22.9025]; // Rio de Janeiro, zona oeste
-const WALK_METERS = 1400;
-const SPEED = 55; // metros simulados por segundo
+const WALK_METERS = 2600;
+const SPEED = 150; // metros simulados por segundo
 const STREETS = ['minor', 'service', 'tertiary', 'secondary', 'primary', 'path'];
 
 type LL = [number, number];
+
+/** Panfleteiros fictícios: a tela de login é pública, então nada de fotos ou nomes reais da equipe */
+export const CREW = [
+  { name: 'Ana', color: '#F6D35C' }, { name: 'Bruno', color: '#8FD3C1' }, { name: 'Carla', color: '#F0A27A' },
+  { name: 'Diego', color: '#A9B8F5' }, { name: 'Eduarda', color: '#E7A6D3' }, { name: 'Felipe', color: '#B8D98A' },
+  { name: 'Gabi', color: '#F5C27A' }, { name: 'Hugo', color: '#9FD0F0' }, { name: 'Iara', color: '#D9B6F5' },
+];
+
+/** Etiqueta do mapa: foto (avatar ilustrado) + nome, com a ponta no lugar onde a pessoa está */
+function crewMarker(p: { name: string; color: string }, live: boolean) {
+  const el = document.createElement('div');
+  el.setAttribute('aria-hidden', 'true');
+  el.style.cssText = 'display:flex;flex-direction:column;align-items:center;pointer-events:none;font-family:Poppins,system-ui,sans-serif';
+  el.innerHTML = `
+    <div style="display:flex;align-items:center;gap:6px;padding:3px 10px 3px 3px;border-radius:999px;background:${live ? '#F6D35C' : 'rgba(20,20,19,.88)'};color:${live ? '#151514' : '#F4F2EA'};box-shadow:0 6px 18px rgba(0,0,0,.45);border:1px solid ${live ? '#F6D35C' : 'rgba(255,255,255,.12)'};font-size:12px;font-weight:600;white-space:nowrap">
+      ${avatarSvg(p)}<span>${p.name}${live ? ' · em rota' : ''}</span>
+    </div>
+    <div style="width:2px;height:8px;background:${live ? '#F6D35C' : 'rgba(244,242,234,.5)'}"></div>
+    <div style="width:8px;height:8px;border-radius:50%;background:${live ? '#F6D35C' : '#F4F2EA'};border:2px solid #0B0B0A"></div>`;
+  return el;
+}
+
+/** Avatar ilustrado (rosto simples) na cor da pessoa */
+export function avatarSvg(p: { color: string }, size = 24) {
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" style="border-radius:50%;flex:none;background:${p.color}"><circle cx="12" cy="9.5" r="4.2" fill="#151514" opacity=".78"/><path d="M3.5 22c1.2-4.6 4.6-6.6 8.5-6.6s7.3 2 8.5 6.6" fill="#151514" opacity=".78"/></svg>`;
+}
 const key = (c: number[]) => `${c[0].toFixed(5)},${c[1].toFixed(5)}`;
 
 function meters(a: LL, b: LL) {
@@ -86,11 +112,17 @@ function sliceTo(path: LL[], cum: number[], d: number): LL[] {
   return out;
 }
 
+/** Um ponto aleatório a até ~1 km do centro */
+const around = (c: LL): LL => [c[0] + (Math.random() - 0.5) * 0.02, c[1] + (Math.random() - 0.5) * 0.016];
+
 const line = (coords: LL[]) => ({ type: 'Feature' as const, properties: {}, geometry: { type: 'LineString' as const, coordinates: coords } });
 const lines = (all: LL[][]) => ({ type: 'FeatureCollection' as const, features: all.filter((c) => c.length > 1).map(line) });
 const point = (c: LL) => ({ type: 'Feature' as const, properties: {}, geometry: { type: 'Point' as const, coordinates: c } });
 
-export default function LoginMap({ onReady }: { onReady?: () => void }) {
+/** Panfletos por km na simulação (só para os números do login; não é dado da operação) */
+export const FLYERS_PER_KM = 140;
+
+export default function LoginMap({ onReady, onStats }: { onReady?: () => void; onStats?: (s: { km: number; people: number }) => void }) {
   const el = useRef<HTMLDivElement>(null);
   const [shown, setShown] = useState(false);
   const shownRef = useRef(false);
@@ -102,12 +134,28 @@ export default function LoginMap({ onReady }: { onReady?: () => void }) {
     let m: MlMap;
     try {
       m = new maplibregl.Map({
-        container: el.current, style: STYLE, center: START, zoom: 15.6, pitch: 50, bearing: -20,
+        container: el.current, style: STYLE, center: START, zoom: 14.4, pitch: 30, bearing: -15,
         interactive: false, attributionControl: { compact: true }, fadeDuration: 0,
       });
     } catch { return; } // sem WebGL: fica a ilustração
 
     const done: LL[][] = [];
+    let doneMeters = 0, lastReport = 0;
+    const report = (extra: number, force = false) => {
+      const now = performance.now();
+      if (!force && now - lastReport < 200) return;
+      lastReport = now;
+      onStats?.({ km: (doneMeters + extra) / 1000, people: Math.min(CREW.length, crewIdx) });
+    };
+    const pins: maplibregl.Marker[] = [];
+    let crewIdx = 0;
+    const nextPerson = () => CREW[crewIdx++ % CREW.length];
+    const pinAt = (c: LL, live: boolean) => {
+      const mk = new maplibregl.Marker({ element: crewMarker(nextPerson(), live), anchor: 'bottom' }).setLngLat(c).addTo(m);
+      pins.push(mk);
+      if (pins.length > 11) pins.shift()!.remove();
+      return mk;
+    };
     function run(from: LL) {
       const path = walkStreets(m, from);
       if (!path) { timer = setTimeout(() => alive && run(from), 1500); return; }
@@ -118,11 +166,14 @@ export default function LoginMap({ onReady }: { onReady?: () => void }) {
       if (!shownRef.current) { shownRef.current = true; setShown(true); onReady?.(); }
 
       if (still) {
+        pinAt(path[path.length - 1], true);
+        doneMeters += len; report(0, true);
         (m.getSource('walked') as GeoJSONSource).setData(lines([...done, path]));
         (m.getSource('head') as GeoJSONSource).setData(point(path[path.length - 1]));
         m.jumpTo({ center: path[Math.floor(path.length / 2)] });
         return;
       }
+      const live = pinAt(path[0], true);
       const t0 = performance.now();
       let cam = m.getCenter().toArray() as LL;
       const frame = (now: number) => {
@@ -132,13 +183,20 @@ export default function LoginMap({ onReady }: { onReady?: () => void }) {
         const head = walked[walked.length - 1];
         (m.getSource('walked') as GeoJSONSource).setData(lines([...done, walked]));
         (m.getSource('head') as GeoJSONSource).setData(point(head));
+        live.setLngLat(head);
+        report(d);
         // câmera acompanha a equipe devagar, como um vídeo
         cam = [cam[0] + (head[0] - cam[0]) * 0.02, cam[1] + (head[1] - cam[1]) * 0.02];
         m.jumpTo({ center: cam, bearing: m.getBearing() + 0.03 });
         if (d < len) { raf = requestAnimationFrame(frame); return; }
         done.push(path);
-        if (done.length > 4) done.shift(); // o rastro antigo fica como cobertura, até 4 percursos
-        timer = setTimeout(() => alive && run(head), 1800);
+        doneMeters += len; report(0, true);
+        // ao terminar, a etiqueta deixa de ser "em rota" e fica no ponto final do percurso
+        const el = live.getElement(); const name = el.textContent?.split('·')[0].trim() ?? '';
+        live.remove(); pins.splice(pins.indexOf(live), 1);
+        pins.push(new maplibregl.Marker({ element: crewMarker(CREW.find((c) => c.name === name) ?? CREW[0], false), anchor: 'bottom' }).setLngLat(head).addTo(m));
+        if (done.length > 10) done.shift(); // os percursos antigos ficam como cobertura, até 10
+        timer = setTimeout(() => alive && run(around(START)), 1800);
       };
       raf = requestAnimationFrame(frame);
     }
@@ -152,13 +210,19 @@ export default function LoginMap({ onReady }: { onReady?: () => void }) {
       m.addLayer({ id: 'walked-glow', type: 'line', source: 'walked', layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: { 'line-color': '#F6D35C', 'line-width': 14, 'line-opacity': 0.18, 'line-blur': 6 } });
       m.addLayer({ id: 'walked', type: 'line', source: 'walked', layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': '#F6D35C', 'line-width': 4 } });
+        paint: { 'line-color': '#F6D35C', 'line-width': 3.5, 'line-opacity': 0.9 } });
       m.addLayer({ id: 'head-halo', type: 'circle', source: 'head', paint: { 'circle-radius': 18, 'circle-color': '#F6D35C', 'circle-opacity': 0.2, 'circle-blur': 0.6 } });
-      m.addLayer({ id: 'head', type: 'circle', source: 'head', paint: { 'circle-radius': 6, 'circle-color': '#F6D35C', 'circle-stroke-color': '#0B0B0A', 'circle-stroke-width': 2.5 } });
-      m.once('idle', () => alive && run(START));
+      // o ponto da pessoa vem na etiqueta (marcador); aqui só o brilho
+      if (false) m.addLayer({ id: 'head', type: 'circle', source: 'head', paint: { 'circle-radius': 6, 'circle-color': '#F6D35C', 'circle-stroke-color': '#0B0B0A', 'circle-stroke-width': 2.5 } });
+      m.once('idle', () => {
+        if (!alive) return;
+        // já abre com o que os panfleteiros percorreram antes, e um percurso acontecendo agora
+        for (let i = 0; i < 6; i++) { const p = walkStreets(m, around(START)); if (p) { done.push(p); doneMeters += p.reduce((t, c, k) => (k ? t + meters(p[k - 1], c) : 0), 0); pinAt(p[p.length - 1], false); } }
+        run(START);
+      });
     });
 
-    return () => { alive = false; cancelAnimationFrame(raf); if (timer) clearTimeout(timer); m.remove(); };
+    return () => { pins.forEach((p) => p.remove()); alive = false; cancelAnimationFrame(raf); if (timer) clearTimeout(timer); m.remove(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
