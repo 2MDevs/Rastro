@@ -4,88 +4,13 @@ import { ApiError, post } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { Logo } from '../../brand/Logo';
 import { Button, Checkbox, ErrorBox, Notice } from '../../components/ui';
+import { FLYERS_PER_KM } from './fieldStory';
+import StoryIllustration from './StoryIllustration';
 
 // O mapa (MapLibre) carrega depois do formulário, para a tela abrir rápido
 const LoginMap = lazy(() => import('./LoginMap'));
-const FLYERS_PER_KM = 140; // igual ao LoginMap (fica aqui para não carregar o mapa junto com o formulário)
 const nf = new Intl.NumberFormat('pt-BR');
 
-const MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
-
-/** Ilustração (decorativa, sem dados) que aparece enquanto o mapa real carrega, ou se ele não carregar:
- *  um bairro visto de longe, com os trechos que os panfleteiros já percorreram */
-const ILLU = (() => {
-  let seed = 7;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const W = 1600, H = 1000, cols = 34, rows = 24;
-  const xs = Array.from({ length: cols + 1 }, (_, i) => i * (W / cols) + (rnd() - 0.5) * 14);
-  const ys = Array.from({ length: rows + 1 }, (_, j) => j * (H / rows) + (rnd() - 0.5) * 12);
-  const P = (i: number, j: number) => `${(xs[i] + j * 1.6).toFixed(1)} ${(ys[j] + i * 0.9).toFixed(1)}`;
-  const streets: string[] = [];
-  for (let j = 0; j <= rows; j++) streets.push(`M${P(0, j)} L${P(cols, j)}`);
-  for (let i = 0; i <= cols; i++) streets.push(`M${P(i, 0)} L${P(i, rows)}`);
-  // percursos: andam quadra a quadra pelas ruas
-  const walk = (i: number, j: number, steps: number) => {
-    let d = `M${P(i, j)}`, dir = Math.floor(rnd() * 4);
-    const pts: [number, number][] = [P(i, j).split(' ').map(Number) as [number, number]];
-    for (let k = 0; k < steps; k++) {
-      if (rnd() < 0.35) dir = (dir + (rnd() < 0.5 ? 1 : 3)) % 4;
-      const ni = i + [1, 0, -1, 0][dir], nj = j + [0, 1, 0, -1][dir];
-      if (ni < 1 || nj < 1 || ni > cols - 1 || nj > rows - 1) { dir = (dir + 2) % 4; continue; }
-      i = ni; j = nj; d += ` L${P(i, j)}`;
-      pts.push(P(i, j).split(' ').map(Number) as [number, number]);
-    }
-    return { d, pts };
-  };
-  // cada pessoa aparece longe do cartão, do topo e dos números (a 3 primeiras também cabem no celular)
-  const anchors: [number, number][] = [[660, 250], [930, 330], [780, 420], [380, 330], [1260, 330], [240, 600], [1360, 640]];
-  const done = anchors.map(([ax, ay]) => {
-    const w = walk(Math.round(ax / (W / cols)) + Math.floor(rnd() * 5) - 2, Math.round(ay / (H / rows)) + Math.floor(rnd() * 5) - 2, 28);
-    const [x, y] = w.pts.reduce((b, p) => (Math.hypot(p[0] - ax, p[1] - ay) < Math.hypot(b[0] - ax, b[1] - ay) ? p : b));
-    return { d: w.d, x, y };
-  });
-  const plan = walk(17, 8, 30).d;
-  return { W, H, streets, done, plan };
-})();
-
-// Pessoas fictícias (a tela de login é pública): mesmas do mapa ao vivo
-const CREW_ILLU = [
-  { name: 'Ana', color: '#F6D35C' }, { name: 'Bruno', color: '#8FD3C1' }, { name: 'Carla', color: '#F0A27A' }, { name: 'Diego', color: '#A9B8F5' },
-  { name: 'Eduarda', color: '#E7A6D3' }, { name: 'Felipe', color: '#B8D98A' }, { name: 'Gabi', color: '#F5C27A' },
-];
-
-/** Etiqueta com avatar e nome, com a ponta no fim do percurso */
-function CrewPin({ x, y, person }: { x: number; y: number; person: { name: string; color: string } }) {
-  const w = 44 + person.name.length * 9.5;
-  return (
-    <g transform={`translate(${x} ${y}) scale(1.35)`}>
-      <circle r="6" fill="#F4F2EA" stroke="#0B0B0A" strokeWidth="3" />
-      <path d="M0 -6 V-16" stroke="#F4F2EA" strokeOpacity=".5" strokeWidth="2" />
-      <g transform={`translate(${-w / 2} -48)`}>
-        <rect width={w} height="32" rx="16" fill="#141413" fillOpacity=".9" stroke="#FFFFFF" strokeOpacity=".12" />
-        <circle cx="16" cy="16" r="12" fill={person.color} />
-        <circle cx="16" cy="13" r="4.4" fill="#151514" fillOpacity=".78" />
-        <path d="M7.5 25c1.4-4.2 4.6-5.6 8.5-5.6s7.1 1.4 8.5 5.6" fill="#151514" fillOpacity=".78" />
-        <text x="34" y="21" fill="#F4F2EA" fontSize="14" fontWeight="600" fontFamily="Poppins, system-ui, sans-serif">{person.name}</text>
-      </g>
-    </g>
-  );
-}
-
-function FieldMap() {
-  return (
-    <svg className="absolute inset-0 w-full h-full" viewBox={`0 0 ${ILLU.W} ${ILLU.H}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-      <rect width={ILLU.W} height={ILLU.H} fill="#1A1A18" />
-      <g stroke="#2A2925" strokeWidth="2" fill="none">{ILLU.streets.map((d, k) => <path key={k} d={d} />)}</g>
-      <g stroke="#34332D" strokeWidth="7" fill="none" strokeLinecap="round">
-        <path d="M-40 760 C 400 700, 800 520, 1640 380" /><path d="M520 -40 C 560 300, 470 640, 600 1040" /><path d="M1180 -40 C 1120 400, 1260 700, 1200 1040" />
-      </g>
-      <g stroke="#F6D35C" strokeWidth="3" fill="none" strokeLinejoin="round" strokeLinecap="round" opacity=".55">{ILLU.done.map((w, k) => <path key={k} d={w.d} />)}</g>
-      <path d={ILLU.plan} stroke="#F4F2EA" strokeWidth="2.5" strokeDasharray="2 8" strokeLinecap="round" fill="none" opacity=".6" />
-      {ILLU.done.map((w, k) => <CrewPin key={k} x={w.x} y={w.y} person={CREW_ILLU[k % CREW_ILLU.length]} />)}
-    </svg>
-  );
-}
 
 /** Campo com nome visível acima (não some ao digitar) */
 function Field({ label, icon, invalid, children }: { label: string; icon: React.ReactNode; invalid?: boolean; children: React.ReactNode }) {
@@ -143,8 +68,9 @@ export default function Login() {
   const [email, setEmail] = useState(saved?.email ?? '');
   const [password, setPassword] = useState('');
   const [show, setShow] = useState(false);
-  // valores da ilustração até o mapa ao vivo começar a contar (o mapa já abre com ~6 percursos feitos)
-  const [stats, setStats] = useState({ km: 15.6, people: 7 });
+  // números da simulação do fundo (ilustração e, quando carregar, o mapa ao vivo)
+  const [stats, setStats] = useState({ km: 0, coverage: 0 });
+  const [liveMap, setLiveMap] = useState(false);
   // Login em dois passos: primeiro o e-mail (confere se o usuário existe), depois a senha
   const [identified, setIdentified] = useState(false);
   const emailRef = useRef<HTMLInputElement>(null);
@@ -238,20 +164,23 @@ export default function Login() {
   return (
     <div className="relative min-h-full flex flex-col bg-[#0B0B0A] text-[#F4F2EA] overflow-hidden" data-theme="dark">
       {/* Fundo: ilustração enquanto o mapa real carrega (e se ele não carregar) */}
-      <div className="absolute inset-0" aria-hidden="true"><FieldMap /></div>
-      <Suspense fallback={null}><LoginMap onStats={setStats} /></Suspense>
+      <div className="absolute inset-0" aria-hidden="true"><StoryIllustration running={!liveMap} onStats={setStats} /></div>
+      <Suspense fallback={null}><LoginMap onReady={() => setLiveMap(true)} onStats={setStats} /></Suspense>
       {/* Escurece as bordas e o rodapé para o cartão e o texto ficarem legíveis */}
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_35%,rgba(11,11,10,0)_0%,rgba(11,11,10,.35)_55%,rgba(11,11,10,.85)_100%)]" aria-hidden="true" />
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-2/3 bg-[linear-gradient(180deg,rgba(11,11,10,0)_0%,rgba(11,11,10,.75)_70%,#0B0B0A_100%)]" aria-hidden="true" />
 
       {/* Topo: marca e legenda do mapa */}
-      <header className="relative z-10 flex items-start justify-between gap-4 px-6 pt-[max(1.5rem,env(safe-area-inset-top))] lg:px-10 lg:pt-8">
-        <Logo height={28} className="text-white" />
+      <header className="relative z-10 flex flex-col sm:flex-row items-stretch sm:items-start justify-between gap-4 px-6 pt-[max(1.5rem,env(safe-area-inset-top))] lg:px-10 lg:pt-8">
+        <div>
+          <Logo height={28} className="text-white" />
+          <p className="hidden md:block mt-4 max-w-[300px] text-[15px] leading-snug text-[#D8D5CB]">Planeje o território, acompanhe o percurso de cada panfleteiro e veja quanto das ruas já foi coberto.</p>
+        </div>
         {/* Números da simulação, contando junto com o mapa */}
-        <div className={`flex gap-2 sm:gap-3`} aria-hidden="true">
+        <div className="grid grid-cols-3 sm:flex gap-2 sm:gap-3" aria-hidden="true">
           <Stat value={stats.km.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} unit="km" label="percorridos" />
           <Stat value={nf.format(Math.round(stats.km * FLYERS_PER_KM))} label="panfletos" />
-          <Stat value={String(stats.people)} label="em campo" className="hidden sm:block" />
+          <Stat value={String(Math.round(stats.coverage * 100))} unit="%" label="cobertura" />
         </div>
       </header>
 
