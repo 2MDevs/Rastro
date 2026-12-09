@@ -8,6 +8,18 @@ export const traccarServerUrl = () => `${window.location.origin}/api/gps/osmand`
 export const TRACCAR_IOS = 'https://apps.apple.com/app/traccar-client/id843156974';
 export const TRACCAR_ANDROID = 'https://play.google.com/store/apps/details?id=org.traccar.client';
 
+/**
+ * Link que abre o Traccar Client já configurado (app 9.6 ou mais novo): servidor, identificador
+ * e as configurações recomendadas para panfletagem a pé.
+ */
+export function traccarConfigLink(identifier: string) {
+  const q = new URLSearchParams({
+    url: traccarServerUrl(), id: identifier, accuracy: 'highest', distance: '10', interval: '10', angle: '30',
+    heartbeat: '60', buffer: 'true', wakelock: 'true', stop_detection: 'true',
+  });
+  return `org.traccar.client://config?${q.toString()}`;
+}
+
 function CopyRow({ label, value }: { label: string; value: string }) {
   const toast = useToast();
   return (

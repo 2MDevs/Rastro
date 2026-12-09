@@ -1,6 +1,5 @@
 import { FormEvent, useState } from 'react';
-import { Plus, UserPlus, Pencil, Lock, Unlock, Send, Smartphone, Users as UsersIcon } from 'lucide-react';
-import { shareApp } from '../lib/nativeApp';
+import { Plus, UserPlus, Pencil, Lock, Unlock, Send, Users as UsersIcon } from 'lucide-react';
 import { ApiError, get, patch, post } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useLoad } from '../lib/useLoad';
@@ -43,16 +42,16 @@ export default function Users() {
                 <Td><Badge tone={MATRIX.includes(u.role) ? 'yellow' : 'neutral'}>{u.roleLabel}</Badge></Td>
                 <Td className="text-xs text-ink-2 max-w-56">{MATRIX.includes(u.role) ? 'Todas (Painel Matriz)' : u.stores.map((s: any) => s.name).join(', ') || <span className="text-warn">Nenhuma</span>}</Td>
                 <Td>
-                  {u.status === 'BLOCKED' ? <Badge tone="danger">Bloqueado</Badge> : !u.hasPassword ? <Badge tone="warn">Aguardando criar senha</Badge> : u.lockedUntil ? <Badge tone="warn">Bloqueio temporário</Badge> : <Badge tone="ok">Ativo</Badge>}
+                  {u.status === 'BLOCKED' ? <Badge tone="danger">Bloqueado</Badge> : u.role === 'PROMOTER' ? <Badge tone="neutral">Sem login (código da loja)</Badge> : !u.hasPassword ? <Badge tone="warn">Aguardando criar senha</Badge> : u.lockedUntil ? <Badge tone="warn">Bloqueio temporário</Badge> : <Badge tone="ok">Ativo</Badge>}
                 </Td>
-                <Td className="text-xs text-ink-3">{u.lastLoginAt ? relative(u.lastLoginAt) : 'Nunca entrou'}</Td>
+                <Td className="text-xs text-ink-3">{u.role === 'PROMOTER' ? '—' : u.lastLoginAt ? relative(u.lastLoginAt) : 'Nunca entrou'}</Td>
                 <Td className="text-right whitespace-nowrap">
-                  {u.role === 'PROMOTER' && u.status === 'ACTIVE' && <Button variant="ghost" icon={<Smartphone className="size-4" />} title="Enviar o link do app Android para o divulgador" onClick={() => shareApp(u.name)}>Enviar app</Button>}
-                  <Button variant="ghost" icon={<Pencil className="size-4" />} onClick={() => setEditing(u)}>Editar</Button>
+
+                  {u.role !== 'PROMOTER' && <Button variant="ghost" icon={<Pencil className="size-4" />} onClick={() => setEditing(u)}>Editar</Button>}
                   {u.id !== me?.id && (u.status === 'BLOCKED'
                     ? <Button variant="ghost" icon={<Unlock className="size-4" />} onClick={() => block(u, false)}>Liberar</Button>
                     : <Button variant="ghost" icon={<Lock className="size-4" />} onClick={() => block(u, true)}>Bloquear</Button>)}
-                  {u.status === 'ACTIVE' && <Button variant="ghost" icon={<Send className="size-4" />} onClick={() => sendAccess(u)}>{u.hasPassword ? 'Redefinir senha' : 'Reenviar acesso'}</Button>}
+                  {u.status === 'ACTIVE' && u.role !== 'PROMOTER' && <Button variant="ghost" icon={<Send className="size-4" />} onClick={() => sendAccess(u)}>{u.hasPassword ? 'Redefinir senha' : 'Reenviar acesso'}</Button>}
                 </Td>
               </tr>
             ))}

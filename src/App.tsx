@@ -8,6 +8,8 @@ import { Spinner } from './components/ui';
 import type { Capability } from './lib/types';
 import Login from './pages/auth/Login';
 import AppDownload from './pages/AppDownload';
+import { FieldAppPage, StoreLinkPage } from './pages/FieldAccess';
+import { nativeBridge } from './lib/nativeApp';
 import { ForceChangePassword, LockScreen, SetPassword } from './pages/auth/AccessScreens';
 
 const Dashboard = lazy(() => import('./pages/Dashboard'));
@@ -93,7 +95,12 @@ export default function App() {
 
   if (loc.pathname === '/definir-senha') return <SetPassword />;
   if (loc.pathname === '/app') return <AppDownload />;
+  // Divulgador sem login: link da loja e tela do app Android (nome + código)
+  if (loc.pathname.startsWith('/l/')) return <Routes><Route path="/l/:code" element={<StoreLinkPage />} /></Routes>;
+  if (loc.pathname === '/c') return <FieldAppPage />;
   if (status === 'loading') return <div className="h-full flex items-center justify-center"><Spinner /></div>;
+  // App Android sem login (versões antigas abriam /campo): vai para a tela de nome + código
+  if ((status === 'anon' || !user) && nativeBridge()) return <FieldAppPage />;
   if (status === 'anon' || !user) return <Login />;
   if (user.mustChangePassword) return <ForceChangePassword />;
   const promoter = user.role === 'PROMOTER';

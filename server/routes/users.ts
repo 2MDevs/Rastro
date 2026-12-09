@@ -22,7 +22,9 @@ const maskPhone = (p: string | null) => (p ? p.replace(/\d(?=\d{4})/g, '•') : 
 function toDto(r: any) {
   const role: Role = isDeveloperEmail(r.email) ? 'DEVELOPER' : r.role;
   return {
-    id: r.id, name: r.name, email: r.email, phone: maskPhone(r.phone), role, roleLabel: ROLE_LABEL[role],
+    id: r.id, name: r.name, email: r.field_only ? null : r.email, phone: maskPhone(r.phone), role, roleLabel: ROLE_LABEL[role],
+    // Divulgador criado pelo código da loja: sem e-mail e sem login
+    fieldOnly: Boolean(r.field_only),
     status: r.status, hasPassword: Boolean(r.password_hash), lastLoginAt: r.last_login_at, createdAt: r.created_at,
     stores: r.stores ?? [], lockedUntil: r.locked_until && new Date(r.locked_until) > new Date() ? r.locked_until : null,
     activeSessions: Number(r.active_sessions || 0),
@@ -42,7 +44,7 @@ usersRouter.get('/', h(async (req, res) => {
   const { rows } = !can(actor.role, 'users.manage')
     ? await pool.query(`${LIST_SQL} WHERE u.role IN ('STORE_MANAGER','PROMOTER') OR u.id = $1 ORDER BY u.status, u.name`, [actor.id])
     : await pool.query(`${LIST_SQL} ORDER BY u.status, u.name`);
-  return res.json({ users: rows.map(toDto), assignableRoles: assignableRoles(userOf(req).role).map((r) => ({ value: r, label: ROLE_LABEL[r] })) });
+  return res.json({ users: rows.map(toDto), assignableRoles: assignableRoles(userOf(req).role).filter((r) => r !== 'PROMOTER').map((r) => ({ value: r, label: ROLE_LABEL[r] })) });
 }));
 
 const UserInput = z.object({
@@ -68,6 +70,7 @@ usersRouter.post('/', h(async (req, res) => {
   const actor = userOf(req);
   const body = parse(UserCreate, req.body);
   checkRoleAllowed(actor.role, body.role);
+  if (body.role === 'PROMOTER') throw new HttpError(400, 'Divulgador não tem mais conta: a loja gera um código no Painel da loja e envia o link da loja.');
   if (!MATRIX_ROLES.includes(body.role) && body.storeIds.length === 0) {
     throw new HttpError(400, 'Gerente de loja e divulgador precisam estar vinculados a pelo menos uma loja.');
   }
@@ -115,6 +118,7 @@ usersRouter.patch('/:id', h(async (req, res) => {
   const targetRole: Role = isDeveloperEmail(target.email) ? 'DEVELOPER' : target.role;
   checkRoleAllowed(actor.role, targetRole);
   if (body.role) checkRoleAllowed(actor.role, body.role);
+  if (body.role === 'PROMOTER' && target.role !== 'PROMOTER') throw new HttpError(400, 'Divulgador não tem mais conta: use o código da loja.');
   if (body.storeIds) await validateStores(body.storeIds);
   const newRole = body.role ?? target.role;
   const changes: string[] = [];
@@ -181,6 +185,7 @@ usersRouter.post('/:id/send-access', h(async (req, res) => {
   const target = rows[0];
   if (!target) throw new HttpError(404, 'Usuário não encontrado.');
   checkRoleAllowed(actor.role, isDeveloperEmail(target.email) ? 'DEVELOPER' : target.role);
+  if (target.role === 'PROMOTER') throw new HttpError(400, 'Divulgador não tem login: ele entra com o link e o código da loja.');
   if (target.status !== 'ACTIVE') throw new HttpError(400, 'Desbloqueie o usuário antes de enviar o acesso.');
   const purpose = target.password_hash ? 'reset' : 'invite';
   await createPasswordLink(target, purpose, req);

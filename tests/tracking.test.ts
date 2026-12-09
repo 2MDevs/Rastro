@@ -12,10 +12,10 @@ beforeAll(async () => {
   await completeSetup();
   loja = await createStore('R', base);
   gerente = await login((await createUser('STORE_MANAGER', { stores: [loja] })).email);
-  const d = await createUser('PROMOTER', { stores: [loja] });
+  const d = await createUser('STORE_MANAGER', { stores: [loja] });
   divId = d.id;
   div = await login(d.email);
-  outroDiv = await login((await createUser('PROMOTER', { stores: [loja] })).email);
+  outroDiv = await login((await createUser('STORE_MANAGER', { stores: [loja] })).email);
   const area = await gerente.post('/api/territory/areas').send({ storeId: loja, name: 'Raio', kind: 'RADIUS', radiusM: 800 });
   expect(area.status).toBe(201);
   const c = await gerente.post('/api/campaigns').send({ storeId: loja, name: 'Panfletagem', areaId: area.body.id, assigneeIds: [divId] });

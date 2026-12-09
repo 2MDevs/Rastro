@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { getStoreView, setStoreView } from '../lib/storeView';
-import { ArrowLeft, MapPin, Crosshair, Users as UsersIcon, UserPlus, Link2, X, Megaphone, Route as RouteIcon, Clock, Target, Radio, Smartphone, Share2 } from 'lucide-react';
-import { shareApp } from '../lib/nativeApp';
+import { ArrowLeft, MapPin, Crosshair, Users as UsersIcon, UserPlus, Link2, X, Megaphone, Route as RouteIcon, Clock, Target, Radio, Smartphone } from 'lucide-react';
+import { FieldCodesCard } from '../components/FieldCodes';
 import { ApiError, del, get, post, qs } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useLoad } from '../lib/useLoad';
@@ -133,6 +133,7 @@ export default function StorePanel() {
         </div>
 
         <div className="space-y-5">
+          {can('campaigns.manage') && <FieldCodesCard storeId={s.id} />}
           <Card title="Localização da loja" actions={can('stores.locate') && s.location && <Button variant="ghost" icon={<Crosshair className="size-4" />} onClick={() => setCapturing(true)}>Registrar de novo</Button>}>
             {s.location && info ? (
               <dl className="text-sm space-y-2">
@@ -158,20 +159,16 @@ export default function StorePanel() {
                         <li key={p.id} className="px-5 py-3 flex items-center gap-3">
                           <div className="flex-1 min-w-0">
                             <div className="text-sm text-ink truncate">{p.name}</div>
-                            <div className="text-xs text-ink-3">{p.roleLabel} · {p.status === 'BLOCKED' ? 'bloqueado' : !p.hasPassword ? 'aguardando criar senha' : p.lastLoginAt ? `último acesso ${relative(p.lastLoginAt)}` : 'nunca entrou'}</div>
+                            <div className="text-xs text-ink-3">{p.roleLabel} · {p.status === 'BLOCKED' ? 'bloqueado' : p.role === 'PROMOTER' ? 'entra pelo código da loja' : !p.hasPassword ? 'aguardando criar senha' : p.lastLoginAt ? `último acesso ${relative(p.lastLoginAt)}` : 'nunca entrou'}</div>
                           </div>
-                          {p.role === 'PROMOTER' && p.status === 'ACTIVE' && (
-                            <Button variant="ghost" icon={<Smartphone className="size-4" />} title="Enviar o link do app Android" onClick={() => shareApp(p.name)}>Enviar app</Button>
-                          )}
                           <button aria-label={`Desvincular ${p.name}`} className="text-ink-3 hover:text-danger" onClick={() => unlink(p)}><X className="size-4" /></button>
                         </li>
                       ))}
                     </ul>
-                  ) : <EmptyState icon={<UsersIcon className="size-5" />} title="Ninguém vinculado">Cadastre o gerente e os divulgadores desta loja.</EmptyState>}
+                  ) : <EmptyState icon={<UsersIcon className="size-5" />} title="Ninguém vinculado">Cadastre o gerente da loja. Os divulgadores aparecem aqui quando usarem o código.</EmptyState>}
                   <div className="flex items-center gap-3 px-5 py-3 border-t border-line bg-panel-2/50">
                     <Smartphone className="size-4 text-accent-ink shrink-0" />
-                    <div className="flex-1 text-xs text-ink-3">Os divulgadores registram o percurso pelo <strong className="text-ink-2">app Android do RASTRO</strong>, que funciona com a tela apagada.</div>
-                    <Button variant="ghost" icon={<Share2 className="size-4" />} onClick={() => shareApp()}>Compartilhar app</Button>
+                    <div className="flex-1 text-xs text-ink-3">Divulgadores não têm login: entram com o <strong className="text-ink-2">link da loja e o código</strong> (quadro acima) e aparecem aqui sozinhos.</div>
                   </div>
                   {people.data.available.length > 0 && (
                     <div className="flex gap-2 p-4 border-t border-line">

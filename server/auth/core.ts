@@ -37,7 +37,7 @@ export function validatePassword(pw: unknown): string {
 
 const isHttps = () => (process.env.APP_URL || '').startsWith('https://') || process.env.NODE_ENV === 'production';
 
-function cookieOpts(maxAgeMs: number) {
+export function cookieOpts(maxAgeMs: number) {
   return { httpOnly: true, secure: isHttps(), sameSite: 'lax' as const, path: '/', maxAge: maxAgeMs };
 }
 
@@ -205,6 +205,12 @@ export function requireAuth(opts: AuthOptions = {}) {
         await pool.query('UPDATE sessions SET revoked_at = NOW() WHERE id = $1', [row.session_id]);
         clearSessionCookie(res);
         throw new HttpError(401, 'Seu acesso foi encerrado pela administração.', 'NO_SESSION');
+      }
+      // Divulgador não tem mais login (só o link e o código da loja): sessões antigas deixam de valer
+      if (row.role === 'PROMOTER') {
+        await pool.query('UPDATE sessions SET revoked_at = NOW() WHERE id = $1', [row.session_id]);
+        clearSessionCookie(res);
+        throw new HttpError(401, 'Divulgador não entra mais com e-mail e senha. Use o link e o código da loja.', 'PROMOTER_NO_LOGIN');
       }
 
       // Renova a validade a cada uso (sessão deslizante)

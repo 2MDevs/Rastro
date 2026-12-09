@@ -9,7 +9,7 @@ beforeAll(async () => {
 describe('configuração inicial (SMTP ainda não testado)', () => {
   it('todos entram só com a senha, sem 2FA (e senha errada continua barrada)', async () => {
     await createUser('ADMIN', { email: 'dev@teste.local' });
-    const other = await createUser('PROMOTER');
+    const other = await createUser('STORE_MANAGER');
     const dev = await request(app).post('/api/auth/login').send({ email: 'dev@teste.local', password: PASSWORD });
     expect(dev.status).toBe(200);
     expect(dev.body.initialSetupMode).toBe(true);
@@ -170,7 +170,7 @@ describe('troca de senha', () => {
   });
 
   it('ao criar a senha pelo link a pessoa já entra; espaços sobrando do teclado não atrapalham', async () => {
-    const u = await createUser('PROMOTER');
+    const u = await createUser('STORE_MANAGER');
     await request(app).post('/api/auth/forgot-password').send({ email: u.email });
     const mail = [...memoryOutbox].reverse().find((m) => m.to === u.email && /redefini/i.test(m.subject))!;
     const token = mail.text.match(/definir-senha#([0-9a-f]{64})/)?.[1] ?? mail.html.match(/definir-senha#([0-9a-f]{64})/)![1];
@@ -201,7 +201,7 @@ describe('cabeçalhos de segurança', () => {
 
 describe('login em dois passos: primeiro o e-mail', () => {
   it('e-mail cadastrado segue para a senha; inexistente diz "usuário inexistente"', async () => {
-    const u = await createUser('PROMOTER');
+    const u = await createUser('STORE_MANAGER');
     const ok = await request(app).post('/api/auth/check-email').send({ email: `  ${u.email.toUpperCase()} ` });
     expect(ok.status).toBe(200);
     expect(ok.body).toEqual({ ok: true });
@@ -210,7 +210,7 @@ describe('login em dois passos: primeiro o e-mail', () => {
     expect(none.body.error).toMatch(/Usuário inexistente/);
   });
   it('acesso bloqueado avisa já no e-mail', async () => {
-    const u = await createUser('PROMOTER', { status: 'BLOCKED' });
+    const u = await createUser('STORE_MANAGER', { status: 'BLOCKED' });
     const r = await request(app).post('/api/auth/check-email').send({ email: u.email });
     expect(r.status).toBe(403);
   });

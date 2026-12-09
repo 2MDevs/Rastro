@@ -8,6 +8,7 @@ import { createApp } from './server/app';
 import { ensureInitialAdmin } from './server/bootstrap';
 import { encryptionKey } from './server/settings';
 import { startStaleSessionJob } from './server/routes/tracking';
+import { startFieldPassJob } from './server/routes/field';
 import { startUpdateWatcher } from './server/routes/systemUpdate';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -51,6 +52,7 @@ async function main() {
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`[RASTRO] Rodando em http://0.0.0.0:${PORT} (${production ? 'produção' : 'desenvolvimento'})`);
     startStaleSessionJob();
+    startFieldPassJob();
     startUpdateWatcher();
   });
 }

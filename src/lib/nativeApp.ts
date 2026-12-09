@@ -12,10 +12,14 @@ export interface NativeStatus {
   permission: boolean;
   gpsEnabled: boolean;
   batteryOptimized: boolean;
+  /** O percurso acabou sozinho (código vencido ou finalizado pela loja) */
+  ended?: boolean;
 }
 interface Bridge {
   info(): string;
   start(sessionId: string): boolean;
+  /** Versões novas do app: para o GPS sozinho no vencimento do código */
+  startUntil?(sessionId: string, expiresAtMs: number): boolean;
   stop(): number;
   status(): string;
   openAppSettings(): void;
@@ -46,7 +50,7 @@ export const apkUrl = () => `${window.location.origin}/app/rastro.apk`;
 
 export function appShareText(name?: string) {
   const hi = name ? `Olá, ${name.split(' ')[0]}! ` : 'Olá! ';
-  return `${hi}Instale o aplicativo do RASTRO no seu celular para registrar o percurso da panfletagem (Android baixa o app; iPhone instala pela tela de início): ${appPageUrl()}\nDepois de instalar, entre com o seu e-mail e senha do RASTRO.`;
+  return `${hi}Instale o aplicativo do RASTRO no seu celular para registrar o percurso da panfletagem: ${appPageUrl()}\nDepois de instalar, digite seu nome e o código que a loja passar.`;
 }
 
 export function whatsappLink(name?: string, phone?: string | null) {
