@@ -5,6 +5,7 @@ import { h, HttpError, parse } from '../http';
 import { audit } from '../audit';
 import { requireAuth, userOf, newId, sha256, TRUST_DAYS } from '../auth/core';
 import { can, SessionUser } from '../access';
+import { identifierHint, newTrackerIdentifier } from '../ingest/externalTrackers';
 
 export const devicesRouter = Router();
 devicesRouter.use(requireAuth());
@@ -105,7 +106,7 @@ devicesRouter.delete('/:id', h(async (req, res) => {
 export const trackersRouter = Router();
 trackersRouter.use(requireAuth());
 
-const KIND_LABEL: Record<string, string> = { WEB_FIELD: 'Modo campo (navegador)', ANDROID_APP: 'App Android', GPS_DEVICE: 'Equipamento GPS dedicado' };
+const KIND_LABEL: Record<string, string> = { WEB_FIELD: 'Modo campo (navegador)', ANDROID_APP: 'App Android', GPS_DEVICE: 'Equipamento GPS dedicado', TRACCAR_CLIENT: 'Traccar Client (celular)' };
 const TRACKER_STATUS: Record<string, string> = { ACTIVE: 'Ativo', BLOCKED: 'Bloqueado', REVOKED: 'Revogado' };
 
 trackersRouter.get('/', h(async (req, res) => {
@@ -123,32 +124,62 @@ trackersRouter.get('/', h(async (req, res) => {
     id: r.id, kind: r.kind, kindLabel: KIND_LABEL[r.kind], name: r.name, userId: r.user_id, userName: r.user_name,
     status: r.status, statusLabel: TRACKER_STATUS[r.status], appVersion: r.app_version, lastIp: r.last_ip,
     createdAt: r.created_at, lastSeenAt: r.last_seen_at, sessions: Number(r.sessions), live: Number(r.live) > 0,
+    identifierHint: r.identifier_hint, batteryPct: r.battery_pct, charging: r.charging, lastPositionAt: r.last_position_at,
   })));
 }));
 
-/** Cadastro de equipamento GPS dedicado (o adaptador do fabricante usa uma chave de API para enviar os pontos) */
+/**
+ * Cadastro pela administração:
+ *  - Traccar Client (app gratuito no celular do divulgador): o identificador é gerado pelo RASTRO e mostrado uma vez.
+ *  - Equipamento GPS dedicado: informe o IMEI ou número de série.
+ * O identificador fica guardado só como hash.
+ */
 trackersRouter.post('/', h(async (req, res) => {
   const user = userOf(req);
   if (!can(user.role, 'devices.manage')) throw new HttpError(403, 'Só a administração cadastra equipamentos.');
   const body = parse(z.object({
+    kind: z.enum(['GPS_DEVICE', 'TRACCAR_CLIENT']).default('GPS_DEVICE'),
     name: z.string().trim().min(2).max(80),
-    identifier: z.string().trim().min(4, 'Informe o identificador do equipamento (ex.: IMEI ou número de série).').max(128),
+    identifier: z.string().trim().max(128).optional(),
     userId: z.string(),
   }), req.body);
+  let identifier = body.identifier || '';
+  let generated = false;
+  if (body.kind === 'TRACCAR_CLIENT' && !identifier) { identifier = newTrackerIdentifier(); generated = true; }
+  if (identifier.length < (body.kind === 'TRACCAR_CLIENT' ? 8 : 4)) {
+    throw new HttpError(400, body.kind === 'TRACCAR_CLIENT'
+      ? 'O identificador do Traccar Client precisa ter pelo menos 8 caracteres (deixe em branco para o RASTRO gerar um).'
+      : 'Informe o identificador do equipamento (ex.: IMEI ou número de série).');
+  }
   const { rows: ur } = await pool.query(`SELECT id FROM users WHERE id = $1 AND status = 'ACTIVE'`, [body.userId]);
   if (!ur[0]) throw new HttpError(400, 'Escolha uma pessoa ativa como responsável pelo equipamento.');
   const id = newId('apr');
   try {
     await pool.query(
-      `INSERT INTO tracker_devices (id, user_id, kind, name, install_hash) VALUES ($1, $2, 'GPS_DEVICE', $3, $4)`,
-      [id, body.userId, body.name, sha256(body.identifier)]
+      `INSERT INTO tracker_devices (id, user_id, kind, name, install_hash, identifier_hint) VALUES ($1, $2, $3, $4, $5, $6)`,
+      [id, body.userId, body.kind, body.name, sha256(identifier), identifierHint(identifier)]
     );
   } catch (err: any) {
     if (err?.code === '23505') throw new HttpError(409, 'Este equipamento já está cadastrado.');
     throw err;
   }
-  await audit(req, { action: 'TRACKER_REGISTERED', targetType: 'tracker', targetId: id, targetName: body.name, details: 'Equipamento GPS dedicado cadastrado.' });
-  return res.status(201).json({ id });
+  await audit(req, { action: 'TRACKER_REGISTERED', targetType: 'tracker', targetId: id, targetName: body.name,
+    details: body.kind === 'TRACCAR_CLIENT' ? 'Traccar Client (celular) cadastrado.' : 'Equipamento GPS dedicado cadastrado.' });
+  return res.status(201).json({ id, ...(generated ? { identifier } : {}) });
+}));
+
+/** Novo identificador para o Traccar Client (o anterior para de valer). A própria pessoa ou a administração. */
+trackersRouter.post('/:id/identifier', h(async (req, res) => {
+  const user = userOf(req);
+  const { rows } = await pool.query('SELECT * FROM tracker_devices WHERE id = $1', [req.params.id]);
+  const d = rows[0];
+  if (!d || (!can(user.role, 'devices.manage') && d.user_id !== user.id)) throw new HttpError(404, 'Aparelho não encontrado.');
+  if (d.kind !== 'TRACCAR_CLIENT') throw new HttpError(400, 'Só o Traccar Client tem identificador gerado pelo RASTRO.');
+  if (d.status !== 'ACTIVE') throw new HttpError(409, 'Reative o aparelho antes de gerar um novo identificador.');
+  const identifier = newTrackerIdentifier();
+  await pool.query('UPDATE tracker_devices SET install_hash = $2, identifier_hint = $3 WHERE id = $1', [d.id, sha256(identifier), identifierHint(identifier)]);
+  await audit(req, { action: 'TRACKER_IDENTIFIER_RESET', targetType: 'tracker', targetId: d.id, targetName: d.name });
+  return res.json({ id: d.id, identifier });
 }));
 
 trackersRouter.post('/:id/status', h(async (req, res) => {

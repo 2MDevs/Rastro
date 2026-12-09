@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Pencil, Search, Save, RefreshCw, Info, Route as RouteIcon, CheckSquare, Square } from 'lucide-react';
+import { ArrowLeft, Pencil, Search, Save, RefreshCw, Info, Route as RouteIcon, CheckSquare, Square, Radio, Play, StopCircle } from 'lucide-react';
 import { ApiError, get, post, put, qs } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useLoad } from '../lib/useLoad';
@@ -260,6 +260,7 @@ export default function CampaignDetail() {
           </div>
         )}
 
+        {tab === 'sessions' && manage && camp && <ExternalTrackers campaignId={camp.id} active={camp.status === 'ACTIVE'} />}
         {tab === 'sessions' && (
           <Card padded={false}>
             {sessions.data?.length ? (
@@ -306,6 +307,57 @@ export default function CampaignDetail() {
           <Textarea placeholder="Observação (opcional)" value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} />
         </div>
       </Modal>
+    </div>
+  );
+}
+
+/**
+ * Divulgadores desta campanha que rastreiam pelo app Traccar Client (ou rastreador): a gestão pode iniciar e
+ * finalizar o percurso por eles. O RASTRO só grava as posições entre o início e o fim.
+ */
+function ExternalTrackers({ campaignId, active }: { campaignId: string; active: boolean }) {
+  const toast = useToast();
+  const confirm = useConfirm();
+  const list = useLoad((s) => get<any[]>(`/api/tracking/external-trackers${qs({ campaignId })}`, s), [campaignId]);
+  const [busy, setBusy] = useState<string | null>(null);
+  useRealtime('tracking', () => list.reload(true), [campaignId]);
+  if (!list.data?.length) return null;
+
+  async function start(t: any) {
+    if (!(await confirm.ask('Iniciar percurso', `Iniciar o percurso de ${t.userName} agora? As posições do Traccar Client passam a ser registradas nesta campanha até alguém finalizar. Confira com a pessoa se o rastreamento está ligado no app.`, 'Iniciar percurso'))) return;
+    setBusy(t.id);
+    try { await post('/api/tracking/sessions/start-for', { campaignId, trackerDeviceId: t.id }); toast('ok', 'Percurso iniciado.'); list.reload(true); }
+    catch (err) { toast('error', err instanceof ApiError ? err.message : 'Não foi possível iniciar.'); } finally { setBusy(null); }
+  }
+  async function finish(t: any) {
+    if (!(await confirm.ask('Finalizar percurso', `Finalizar o percurso de ${t.userName}? As posições enviadas depois disso são descartadas.`, 'Finalizar percurso'))) return;
+    setBusy(t.id);
+    try { await post(`/api/tracking/sessions/${t.openSessionId}/finish`, { reason: 'USER' }); toast('ok', 'Percurso finalizado.'); list.reload(true); }
+    catch (err) { toast('error', err instanceof ApiError ? err.message : 'Não foi possível finalizar.'); } finally { setBusy(null); }
+  }
+
+  return (
+    <div className="mb-4">
+      {confirm.element}
+      <Card title={<span className="flex items-center gap-2"><Radio className="size-4" /> Traccar Client dos responsáveis</span>} padded={false}>
+        <Table head={['Responsável', 'Aparelho', 'Último contato', 'Bateria', '']}>
+          {list.data.map((t) => (
+            <tr key={t.id}>
+              <Td className="text-ink">{t.userName}</Td>
+              <Td className="text-xs">{t.name}</Td>
+              <Td className="text-xs">{t.lastSeenAt ? relative(t.lastSeenAt) : 'Nunca'}</Td>
+              <Td className="text-xs tabular">{t.batteryPct !== null && t.batteryPct !== undefined ? `${Math.round(t.batteryPct)}%${t.charging ? ' (carregando)' : ''}` : '—'}</Td>
+              <Td className="text-right whitespace-nowrap">
+                {t.openSessionId
+                  ? (t.openInThisCampaign
+                    ? <Button variant="danger" icon={<StopCircle className="size-4" />} loading={busy === t.id} onClick={() => finish(t)}>Finalizar percurso</Button>
+                    : <span className="text-xs text-ink-3">Em percurso de outra campanha</span>)
+                  : <Button variant="primary" icon={<Play className="size-4" />} disabled={!active} loading={busy === t.id} onClick={() => start(t)}>Iniciar percurso</Button>}
+              </Td>
+            </tr>
+          ))}
+        </Table>
+      </Card>
     </div>
   );
 }

@@ -12,6 +12,8 @@ import { computePasses } from '../services/passes';
 import { buildTrack } from '../services/geo';
 import { broadcast } from '../services/realtime';
 import { emitWebhook } from '../services/webhooks';
+import { insertSessionPoints } from '../services/pointIngest';
+import { identifierHint, newTrackerIdentifier } from '../ingest/externalTrackers';
 
 /**
  * Rastreamento GPS.
@@ -125,7 +127,50 @@ trackingRouter.get('/my-campaigns', h(async (req, res) => {
       store: { id: r.store_id, name: r.store_name, code: r.store_code }, streets: Number(r.streets),
     })),
     openSession: open.rows[0] ? sessionDto(open.rows[0], stale) : null,
+    traccar: await myTraccar(user.id),
   });
+}));
+
+export function traccarDto(d: any) {
+  return {
+    id: d.id, name: d.name, status: d.status, identifierHint: d.identifier_hint, lastSeenAt: d.last_seen_at,
+    lastPositionAt: d.last_position_at, batteryPct: d.battery_pct, charging: d.charging,
+  };
+}
+
+async function myTraccar(userId: string) {
+  const { rows } = await pool.query(
+    `SELECT * FROM tracker_devices WHERE user_id = $1 AND kind = 'TRACCAR_CLIENT' AND status <> 'REVOKED' ORDER BY created_at DESC LIMIT 1`, [userId]);
+  return rows[0] ? traccarDto(rows[0]) : null;
+}
+
+/**
+ * Divulgador configura o app Traccar Client no próprio celular: o RASTRO gera o identificador
+ * (mostrado uma única vez; chamar de novo gera outro e o anterior para de valer).
+ */
+trackingRouter.post('/traccar/setup', h(async (req, res) => {
+  const user = userOf(req);
+  if (user.apiKey) throw new HttpError(403, 'A configuração do Traccar Client é feita pela própria pessoa, na plataforma.');
+  const { rows } = await pool.query(
+    `SELECT * FROM tracker_devices WHERE user_id = $1 AND kind = 'TRACCAR_CLIENT' AND status <> 'REVOKED' ORDER BY created_at DESC LIMIT 1`, [user.id]);
+  const existing = rows[0];
+  if (existing && existing.status !== 'ACTIVE') throw new HttpError(403, 'Seu aparelho Traccar Client está bloqueado. Fale com a administração.');
+  const identifier = newTrackerIdentifier();
+  let id: string;
+  if (existing) {
+    id = existing.id;
+    await pool.query('UPDATE tracker_devices SET install_hash = $2, identifier_hint = $3 WHERE id = $1', [id, sha256(identifier), identifierHint(identifier)]);
+    await audit(req, { action: 'TRACKER_IDENTIFIER_RESET', targetType: 'tracker', targetId: id, targetName: existing.name, details: 'Novo identificador do Traccar Client gerado pela própria pessoa.' });
+  } else {
+    id = newId('apr');
+    const name = `Traccar Client de ${user.name.split(' ')[0]}`;
+    await pool.query(
+      `INSERT INTO tracker_devices (id, user_id, kind, name, install_hash, identifier_hint) VALUES ($1,$2,'TRACCAR_CLIENT',$3,$4,$5)`,
+      [id, user.id, name, sha256(identifier), identifierHint(identifier)]
+    );
+    await audit(req, { action: 'TRACKER_REGISTERED', targetType: 'tracker', targetId: id, targetName: name, details: 'Traccar Client (celular).' });
+  }
+  return res.json({ ...(await myTraccar(user.id)), identifier });
 }));
 
 // ---------------------------------------------------------------- sessões
@@ -176,21 +221,89 @@ trackingRouter.post('/sessions', h(async (req, res) => {
     const t = new Date(body.startedAt);
     if (t.getTime() <= Date.now() + 5 * 60_000 && t.getTime() >= Date.now() - 24 * 3600_000) startedAt = t;
   }
+  const dto = await createSession(req, { userId: user.id, clientSessionId: body.clientSessionId, campaign: c, device: d, scope, startedAt });
+  return res.status(201).json(dto);
+}));
+
+/** Kinds de aparelho que mandam as posições sozinhos (sem a página do RASTRO aberta) */
+const EXTERNAL_KINDS = ['TRACCAR_CLIENT', 'GPS_DEVICE'];
+
+async function createSession(req: any, o: { userId: string; clientSessionId: string; campaign: any; device: any; scope: string; startedAt: Date; startedBy?: string }) {
+  const { campaign: c, device: d } = o;
   const id = newId('ses');
   await tx(async (db) => {
     await db.query(
       `INSERT INTO tracking_sessions (id, client_session_id, campaign_id, store_id, user_id, tracker_device_id, status, started_at)
        VALUES ($1,$2,$3,$4,$5,$6,'IN_PROGRESS',$7)`,
-      [id, body.clientSessionId, c.id, c.store_id, user.id, d.id, startedAt]
+      [id, o.clientSessionId, c.id, c.store_id, o.userId, d.id, o.startedAt]
     );
-    await db.query('UPDATE tracker_devices SET last_seen_at = NOW(), last_ip = $2 WHERE id = $1', [d.id, clientIp(req)]);
-    await audit(req, { action: 'TRACKING_STARTED', targetType: 'session', targetId: id, targetName: c.name, scope, details: `Aparelho: ${d.name}.` }, db);
+    // Aparelho externo: "última comunicação" é só quando ele mesmo envia posições
+    if (!EXTERNAL_KINDS.includes(d.kind)) await db.query('UPDATE tracker_devices SET last_seen_at = NOW(), last_ip = $2 WHERE id = $1', [d.id, clientIp(req)]);
+    await audit(req, { action: 'TRACKING_STARTED', targetType: 'session', targetId: id, targetName: c.name, scope: o.scope,
+      details: `Aparelho: ${d.name}.${o.startedBy ? ` Iniciado por ${o.startedBy}.` : ''}` }, db);
   });
   const { rows } = await pool.query(`${SESSION_SQL} WHERE t.id = $1`, [id]);
   const dto = sessionDto(rows[0], await getInt('TRACKING_STALE_MINUTES'));
-  broadcast('tracking', { type: 'session', session: dto }, c.store_id, (u) => can(u.role, 'tracking.view') || u.id === user.id);
-  emitWebhook('tracking.session.started', { sessionId: id, campaignId: c.id, storeId: c.store_id, startedAt });
+  broadcast('tracking', { type: 'session', session: dto }, c.store_id, (u) => can(u.role, 'tracking.view') || u.id === o.userId);
+  emitWebhook('tracking.session.started', { sessionId: id, campaignId: c.id, storeId: c.store_id, startedAt: o.startedAt });
+  return dto;
+}
+
+/**
+ * Gestão inicia o percurso de um divulgador que usa o Traccar Client (ou um rastreador), sem ele precisar
+ * abrir o RASTRO. As posições passam a ser gravadas a partir de agora.
+ */
+trackingRouter.post('/sessions/start-for', requireCapability('campaigns.manage'), h(async (req, res) => {
+  const user = userOf(req);
+  if (user.apiKey) throw new HttpError(403, 'Use a plataforma para iniciar o percurso de outra pessoa.');
+  const body = parse(z.object({ campaignId: z.string(), trackerDeviceId: z.string() }), req.body);
+  const { rows: dr } = await pool.query('SELECT * FROM tracker_devices WHERE id = $1', [body.trackerDeviceId]);
+  const d = dr[0];
+  if (!d || !EXTERNAL_KINDS.includes(d.kind) || !d.user_id) throw new HttpError(400, 'Escolha um aparelho Traccar Client ou rastreador vinculado a um divulgador.');
+  const { rows: cr } = await pool.query(
+    `SELECT c.*, EXISTS (SELECT 1 FROM campaign_assignments a WHERE a.campaign_id = c.id AND a.user_id = $2) AS assigned
+       FROM campaigns c WHERE c.id = $1`,
+    [body.campaignId, d.user_id]
+  );
+  const c = cr[0];
+  if (!c || !hasStoreAccess(user, c.store_id)) throw new HttpError(404, 'Campanha não encontrada.');
+  const scope = await storeLabel(c.store_id);
+  const deny = async (msg: string) => {
+    await audit(req, { action: 'TRACKING_DENIED', result: 'DENIED', targetType: 'campaign', targetId: c.id, targetName: c.name, scope, details: msg });
+    throw new HttpError(403, msg);
+  };
+  if (!c.assigned) await deny('A pessoa deste aparelho não é responsável por esta campanha.');
+  if (c.status !== 'ACTIVE') await deny('Esta campanha não está ativa. O percurso só pode começar em campanhas ativas.');
+  if (d.status !== 'ACTIVE') await deny('Este aparelho está bloqueado para rastreamento.');
+  const open = await pool.query(`SELECT id FROM tracking_sessions WHERE user_id = $1 AND status = 'IN_PROGRESS'`, [d.user_id]);
+  if (open.rows[0]) throw new HttpError(409, 'Esta pessoa já tem um percurso em andamento. Finalize-o antes de começar outro.', 'SESSION_OPEN');
+  const dto = await createSession(req, {
+    userId: d.user_id, clientSessionId: newId('csid'), campaign: c, device: d, scope, startedAt: new Date(), startedBy: user.auditName,
+  });
   return res.status(201).json(dto);
+}));
+
+/** Responsáveis da campanha que usam Traccar Client ou rastreador: a gestão inicia e finaliza o percurso por eles */
+trackingRouter.get('/external-trackers', requireCapability('campaigns.manage'), h(async (req, res) => {
+  const user = userOf(req);
+  const campaignId = String(req.query.campaignId ?? '');
+  const { rows: cr } = await pool.query('SELECT id, store_id FROM campaigns WHERE id = $1', [campaignId]);
+  if (!cr[0] || !hasStoreAccess(user, cr[0].store_id)) throw new HttpError(404, 'Campanha não encontrada.');
+  const { rows } = await pool.query(
+    `SELECT d.*, u.name AS user_name,
+            (SELECT t.id FROM tracking_sessions t WHERE t.user_id = d.user_id AND t.status = 'IN_PROGRESS' ORDER BY t.started_at DESC LIMIT 1) AS open_session_id,
+            (SELECT t.campaign_id FROM tracking_sessions t WHERE t.user_id = d.user_id AND t.status = 'IN_PROGRESS' ORDER BY t.started_at DESC LIMIT 1) AS open_campaign_id
+       FROM tracker_devices d
+       JOIN campaign_assignments a ON a.user_id = d.user_id AND a.campaign_id = $1
+       JOIN users u ON u.id = d.user_id
+      WHERE d.kind IN ('TRACCAR_CLIENT','GPS_DEVICE') AND d.status = 'ACTIVE'
+      ORDER BY u.name, d.created_at DESC`,
+    [campaignId]
+  );
+  return res.json(rows.map((d) => ({
+    ...traccarDto(d), kind: d.kind, userId: d.user_id, userName: d.user_name,
+    openSessionId: d.open_session_id, openInThisCampaign: d.open_campaign_id === campaignId,
+  })));
 }));
 
 const PointInput = z.object({
@@ -222,59 +335,9 @@ trackingRouter.post('/sessions/:id/points', h(async (req, res) => {
     throw new HttpError(403, 'Este aparelho está bloqueado para rastreamento.');
   }
 
-  const now = Date.now();
-  const startMs = new Date(s.started_at).getTime();
-  const endMs = s.finished_at ? new Date(s.finished_at).getTime() : null;
-  let inserted = 0, rejected = 0;
-  let newest: any = null;
-  await tx(async (db) => {
-    for (const p of points) {
-      const t = new Date(p.capturedAt).getTime();
-      let reason: string | null = null;
-      if (!(Math.abs(p.lat) <= 90 && Math.abs(p.lng) <= 180) || (p.lat === 0 && p.lng === 0)) reason = 'Coordenada inválida';
-      else if (t > now + 5 * 60_000) reason = 'Horário no futuro';
-      else if (t < startMs - 10 * 60_000) reason = 'Antes do início da sessão';
-      else if (endMs !== null && t > endMs + 2 * 60_000) reason = 'Depois do encerramento da sessão';
-      const acc = p.accuracy !== null && p.accuracy !== undefined && p.accuracy >= 0 ? Math.min(p.accuracy, 1e6) : null;
-      const lat = Number.isFinite(p.lat) ? Math.max(-90, Math.min(90, p.lat)) : 0;
-      const lng = Number.isFinite(p.lng) ? Math.max(-180, Math.min(180, p.lng)) : 0;
-      const r = await db.query(
-        `INSERT INTO gps_points (session_id, client_point_id, lat, lng, accuracy_m, altitude_m, speed_mps, heading_deg, captured_at, accepted, reject_reason)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT (session_id, client_point_id) DO NOTHING`,
-        [s.id, p.id, lat, lng, acc, p.altitude ?? null, p.speed ?? null, p.heading ?? null, new Date(t), reason === null, reason]
-      );
-      if (r.rowCount) {
-        inserted++;
-        if (reason) rejected++;
-        else if (!newest || t > newest.t) newest = { t, lat, lng, acc };
-      }
-    }
-    if (inserted || pendingPoints !== undefined) {
-      await db.query(
-        `UPDATE tracking_sessions SET
-           points_count = points_count + $2, accepted_points = accepted_points + $3,
-           last_point_received_at = CASE WHEN $2 > 0 THEN NOW() ELSE last_point_received_at END,
-           last_point_captured_at = CASE WHEN $4::timestamptz IS NOT NULL AND ($4::timestamptz > last_point_captured_at OR last_point_captured_at IS NULL) THEN $4::timestamptz ELSE last_point_captured_at END,
-           last_lat = CASE WHEN $4::timestamptz IS NOT NULL AND ($4::timestamptz >= last_point_captured_at OR last_point_captured_at IS NULL) THEN $5 ELSE last_lat END,
-           last_lng = CASE WHEN $4::timestamptz IS NOT NULL AND ($4::timestamptz >= last_point_captured_at OR last_point_captured_at IS NULL) THEN $6 ELSE last_lng END,
-           last_accuracy_m = CASE WHEN $4::timestamptz IS NOT NULL AND ($4::timestamptz >= last_point_captured_at OR last_point_captured_at IS NULL) THEN $7 ELSE last_accuracy_m END,
-           pending_points_reported = CASE WHEN $8::int IS NOT NULL THEN $8 ELSE GREATEST(0, pending_points_reported - $2) END
-         WHERE id = $1`,
-        [s.id, inserted, inserted - rejected, newest ? new Date(newest.t) : null, newest?.lat ?? null, newest?.lng ?? null, newest?.acc ?? null,
-          pendingPoints ?? null]
-      );
-    }
-  });
+  const r = await insertSessionPoints(s, points.map((p) => ({ ...p, capturedAt: new Date(p.capturedAt) })), pendingPoints);
   await pool.query('UPDATE tracker_devices SET last_seen_at = NOW(), last_ip = $2 WHERE id = $1', [s.tracker_device_id, clientIp(req)]).catch(() => {});
-
-  if (newest) {
-    broadcast('tracking', {
-      type: 'position', sessionId: s.id, campaignId: s.campaign_id, userId: s.user_id,
-      position: { lat: newest.lat, lng: newest.lng, accuracyM: newest.acc, capturedAt: new Date(newest.t).toISOString() },
-    }, s.store_id, (u) => can(u.role, 'tracking.view') || u.id === s.user_id);
-  }
-  if (inserted && s.status !== 'IN_PROGRESS') scheduleCoverage(s.campaign_id); // pontos que chegaram depois do fim
-  return res.json({ received: points.length, inserted, duplicates: points.length - inserted, rejected });
+  return res.json({ received: points.length, ...r });
 }));
 
 trackingRouter.post('/sessions/:id/finish', h(async (req, res) => {

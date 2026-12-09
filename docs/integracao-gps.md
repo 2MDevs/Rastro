@@ -1,4 +1,4 @@
-# Integração de rastreamento: app Android e equipamento GPS dedicado
+# Integração de rastreamento: app Android, Traccar Client e equipamento GPS dedicado
 
 Todas as formas de coleta (Modo campo no navegador, futuro app Android e equipamento dedicado) usam **a mesma API** e as mesmas regras. Assim, trocar ou acrescentar uma forma de coleta não muda o núcleo do RASTRO.
 
@@ -6,6 +6,7 @@ Todas as formas de coleta (Modo campo no navegador, futuro app Android e equipam
 
 | Forma de coleta | Situação |
 | --- | --- |
+| Traccar Client (app gratuito, iPhone e Android) | **Pronto.** O celular envia pelo protocolo OsmAnd para `/api/gps/osmand`. Guia do divulgador: [traccar-client.md](traccar-client.md). |
 | Modo campo (navegador) | **Pronto.** Funciona com a tela ligada e a página aberta. Guarda os pontos sem internet e envia depois. |
 | App Android | **Não existe ainda.** Recomendação técnica: app nativo em Kotlin com serviço em primeiro plano (notificação visível enquanto rastreia), `FusedLocationProviderClient` e fila local (Room). Prazo e responsável: A definir. |
 | Equipamento GPS dedicado | **Modelo e protocolo A definir.** O cadastro do equipamento já existe (tela Dispositivos) e a API abaixo recebe os pontos. Falta o **adaptador** do fabricante. |
@@ -73,6 +74,40 @@ Motivos de recusa: coordenada inválida, horário no futuro (mais de 5 min), ant
 ```
 
 `reason` pode ser `USER` (encerrada pela pessoa) ou `INTERRUPTED` (o app detectou interrupção: GPS desligado, permissão retirada etc.).
+
+## Traccar Client (protocolo OsmAnd por HTTP)
+
+`GET` ou `POST https://rastro.gestaohummm.com.br/api/gps/osmand` — sem login: o aparelho é reconhecido pelo **identificador**, que funciona como senha (gerado pelo RASTRO com 12 caracteres e guardado só como hash).
+
+Formatos aceitos (código em `server/ingest/osmand.ts`):
+
+- **JSON** (Traccar Client 9.x): `{ "device_id": "...", "location": { "timestamp": "ISO", "uuid": "...", "coords": { "latitude", "longitude", "accuracy", "speed" (m/s), "heading", "altitude" }, "battery": { "level": 0..1, "is_charging" } } }`. `location` pode ser uma lista.
+- **Parâmetros** (versões antigas e outros apps OsmAnd): `?id=...&lat=...&lon=...&timestamp=...&speed=(nós)&bearing=...&altitude=...&accuracy=...&batt=...`.
+
+Regras:
+
+- A posição só é gravada se o horário de captura cair **dentro de um percurso do aparelho** (entre "Iniciar percurso" e "Finalizar percurso"). Fora disso é **descartada sem gravar** e a resposta é `200` (o app não reenviar). Só a bateria e o último contato do aparelho são atualizados.
+- Posições que chegam atrasadas (celular sem internet) entram no percurso certo pelo horário de captura, mesmo depois de finalizado.
+- O `uuid` da posição (ou o horário, nas versões antigas) evita duplicar reenvios.
+- Aparelho desconhecido: `404`. Bloqueado ou revogado: `403`.
+- Limite de 600 envios por minuto por IP (`GPS_INGEST_RATE_LIMIT`).
+
+Quem inicia e finaliza o percurso:
+
+- O próprio divulgador, no **Modo campo** (escolhendo "Rastrear com: Traccar Client"): `POST /api/tracking/sessions` com o `trackerDeviceId` do Traccar Client.
+- A gestão da loja, na tela da campanha (aba Percursos): `POST /api/tracking/sessions/start-for` `{ campaignId, trackerDeviceId }` e `POST /api/tracking/sessions/{id}/finish`.
+
+Cadastro do aparelho: o divulgador gera o identificador no Modo campo (`POST /api/tracking/traccar/setup`) ou a administração cadastra em Dispositivos (`POST /api/trackers` com `kind: "TRACCAR_CLIENT"`). Novo identificador: `POST /api/trackers/{id}/identifier`.
+
+## Como acrescentar outro app ou rastreador (OwnTracks, GT06)
+
+Todo aparelho externo passa pelo mesmo caminho (`server/ingest/`):
+
+1. Um **conversor** transforma a mensagem do protocolo no formato comum `ExternalPosition` (`server/ingest/types.ts`).
+2. `ingestExternalPositions(kind, identificador, posições, ip)` (`server/ingest/externalTrackers.ts`) reconhece o aparelho, encaixa cada posição no percurso certo, descarta o que estiver fora e grava com as regras de sempre.
+
+- **OwnTracks** (HTTP, JSON `_type: "location"`): criar `server/ingest/owntracks.ts` e uma rota em `server/routes/gpsIngest.ts` (ex.: `/api/gps/owntracks`), acrescentar o tipo `OWNTRACKS` em `tracker_devices.kind` e no cadastro.
+- **Rastreador 4G GT06** (TCP binário): rodar um pequeno receptor TCP (porta própria, ex.: 5023) que decodifica login (IMEI) e posições e chama `ingestExternalPositions('GPS_DEVICE', imei, ...)`. O cadastro do equipamento (IMEI) e os botões Iniciar/Finalizar percurso já funcionam para `GPS_DEVICE`.
 
 ## Adaptador para equipamento dedicado (a fazer quando o modelo for definido)
 
