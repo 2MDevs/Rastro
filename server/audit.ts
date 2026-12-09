@@ -192,6 +192,7 @@ export const ACTION_LABEL: Record<string, string> = {
   TRACKER_BLOCKED: 'Aparelho de rastreamento bloqueado',
   TRACKER_REVOKED: 'Aparelho de rastreamento revogado',
   TRACKER_ACTIVATED: 'Aparelho de rastreamento reativado',
+  TRACKER_IDENTIFIER_RESET: 'Novo identificador do aparelho de rastreamento',
   API_KEY_CREATED: 'Chave de API criada',
   API_KEY_REVOKED: 'Chave de API revogada',
   API_KEY_DENIED: 'Chave de API recusada',
