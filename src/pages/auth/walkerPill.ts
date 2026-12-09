@@ -21,7 +21,7 @@ export function walkerPill(p: { name: string; status: string; kind?: 'person' | 
   const icon = p.kind === 'car' ? CAR : PERSON;
   return wrap(`
     <div style="display:flex;flex-direction:column;align-items:center">
-      <div style="display:flex;align-items:center;gap:0;filter:drop-shadow(0 6px 14px rgba(0,0,0,.55))">
+      <div data-label style="display:flex;align-items:center;gap:0;filter:drop-shadow(0 6px 14px rgba(0,0,0,.55))">
         <div style="width:34px;height:34px;border-radius:50%;background:${YELLOW};border:3px solid #0B0B0A;display:grid;place-items:center;position:relative;z-index:1">${icon}</div>
         <div style="margin-left:-12px;padding:4px 12px 4px 18px;border-radius:0 999px 999px 0;background:${YELLOW};color:${INK};font-size:12.5px;font-weight:700;white-space:nowrap">${p.name}: ${p.status}</div>
       </div>

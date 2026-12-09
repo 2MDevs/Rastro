@@ -18,17 +18,23 @@ function gridMap(n = 40, step = 0.001) {
 }
 
 describe('simulação do login: panfleteira cobrindo o território', () => {
-  it('anda só pelas ruas do mapa e cobre todas as ruas do território', () => {
-    const s = anaStory(gridMap())!;
-    expect(s).not.toBeNull();
+  it('a Ana faz zigue-zague: ida numa rua, volta na paralela, sem repetir trecho', () => {
+    const s = anaStory();
+    const len = s.cum[s.cum.length - 1];
+    expect(len).toBeGreaterThan(1200);
+    expect(len).toBeLessThan(3000);
+    const seen = new Set<string>();
     for (let i = 1; i < s.path.length; i++) {
-      const dx = Math.abs(s.path[i][0] - s.path[i - 1][0]), dy = Math.abs(s.path[i][1] - s.path[i - 1][1]);
-      expect(Math.min(dx, dy)).toBeLessThan(1e-9); // segue uma rua
-      expect(Math.max(dx, dy)).toBeLessThan(0.0011); // até o próximo cruzamento
+      const k = [s.path[i - 1], s.path[i]].map((p) => p.join(',')).sort().join('|');
+      expect(seen.has(k)).toBe(false);
+      seen.add(k);
     }
-    expect(s.cum[s.cum.length - 1]).toBeGreaterThan(2000); // anda uns quilômetros
-    expect(s.cum[s.cum.length - 1]).toBeLessThan(4700);    // mas para perto do limite
+    // as idas e voltas são longas (linhas que dá para ver), não um vaivém curto
+    const west = s.path.filter((p) => p[0] < -43.4625).length, east = s.path.filter((p) => p[0] > -43.4585).length;
+    expect(west).toBeGreaterThanOrEqual(2);
+    expect(east).toBeGreaterThanOrEqual(2);
     expect(at(s, 0).coverage).toBe(0);
+    expect(at(s, len).coverage).toBeCloseTo(1, 5);
     expect(carStory(gridMap())).not.toBeNull();
   });
 
@@ -45,7 +51,6 @@ describe('simulação do login: panfleteira cobrindo o território', () => {
   });
 
   it('sem ruas suficientes, devolve null (fica a ilustração)', () => {
-    expect(anaStory({ querySourceFeatures: () => [] } as any)).toBeNull();
     expect(carStory({ querySourceFeatures: () => [] } as any)).toBeNull();
   });
 });

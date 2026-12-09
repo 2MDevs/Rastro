@@ -159,6 +159,11 @@ export function coverageWalk(g: Graph, dist: (a: P, b: P) => number, start: stri
     }
     for (const n of hop) { used.add(edgeKey(cur, n)); walked += dist(g.pos.get(cur)!, g.pos.get(n)!); keys.push(n); prev = cur; cur = n; }
   }
+  return toStory(g, keys, dist, total);
+}
+
+/** Onde o panfleteiro está depois de andar d (e quanto já cobriu) */
+function toStory(g: Graph, keys: string[], dist: (a: P, b: P) => number, total: number): Story {
   // distâncias e cobertura ao longo do caminho
   const path = keys.map((k) => g.pos.get(k)!);
   const cum = [0], covered = [0], edges: [P, P][][] = [[]];
@@ -176,7 +181,15 @@ export function coverageWalk(g: Graph, dist: (a: P, b: P) => number, start: stri
   return { path, cum, covered, total, edges };
 }
 
-/** Onde o panfleteiro está depois de andar d (e quanto já cobriu) */
+/** Um percurso fixo (já desenhado sobre as ruas) vira história: anda ponto a ponto, sem repetir trecho */
+export function pathStory(points: P[], dist: (a: P, b: P) => number): Story {
+  const g = emptyGraph();
+  const keys = points.map((_, i) => String(i));
+  for (let i = 1; i < points.length; i++) link(g, keys[i - 1], points[i - 1], keys[i], points[i]);
+  const total = points.slice(1).reduce((t, p, i) => t + dist(points[i], p), 0);
+  return toStory(g, keys, dist, total);
+}
+
 export function at(s: Story, d: number) {
   let i = 1;
   while (i < s.cum.length - 1 && s.cum[i] < d) i++;

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import maplibregl, { GeoJSONSource, Map as MlMap } from 'maplibre-gl';
-import { ANA, at, CAR, clip, coverageWalk, emptyGraph, healSeams, link, P, splitCrossings, Story } from './fieldStory';
+import { ANA, at, CAR, clip, coverageWalk, emptyGraph, healSeams, link, P, splitCrossings, Story, pathStory } from './fieldStory';
 import { startMarker, storePin, walkerPill } from './walkerPill';
 
 /**
@@ -10,14 +10,24 @@ import { startMarker, storePin, walkerPill } from './walkerPill';
  */
 const STYLE = 'https://tiles.openfreemap.org/styles/dark';
 // Recreio dos Bandeirantes (Rio de Janeiro): o que aparece na tela (terra em cima, mar embaixo à direita)
-const VIEW: [P, P] = [[-43.4905, -23.0345], [-43.4445, -23.0045]];
+const VIEW: [P, P] = [[-43.4750, -23.0370], [-43.4470, -23.0210]];
 // no celular só cabe o bairro da Ana, a loja e um pedaço da orla
-const VIEW_PHONE: [P, P] = [[-43.4835, -23.0290], [-43.4630, -23.0140]];
-export const STORE: P = [-43.4662, -23.0202];       // loja fictícia
-const ANA_AREA = { c: [-43.4775, -23.0185] as P, half: [0.0045, 0.0030] as P }; // ruas onde a Ana panfleta
-const CAR_FROM: P = [-43.4840, -23.0315];            // carro de som sai do lado do Pontal, pela avenida da praia
-const SPEED = { ana: 45, car: 110 };                 // metros simulados por segundo
-const MINOR = ['minor', 'service', 'tertiary'];
+const VIEW_PHONE: [P, P] = [[-43.4680, -23.0300], [-43.4530, -23.0180]];
+export const STORE: P = [-43.4648, -23.0226];       // loja fictícia
+/**
+ * Percurso da Ana: zigue-zague por quatro ruas paralelas do Recreio (Eng. Haroldo Cavalcanti, Clóvis Salgado,
+ * Professor Hermes Lima e Demóstenes Madureira de Pinho), indo numa e voltando na seguinte, até a Av. Gláucio Gil. Coordenadas tiradas das ruas do OpenStreetMap, para cada linha cair em cima da rua.
+ */
+const ANA_ROUTE: P[] = [
+  [-43.463338, -23.022199], [-43.462600, -23.021924], [-43.461807, -23.021678], [-43.461228, -23.021490],
+  [-43.459607, -23.020962], [-43.458819, -23.020694], [-43.458521, -23.021473], [-43.460766, -23.022167],
+  [-43.461227, -23.022320], [-43.462675, -23.022798], [-43.463052, -23.022948], [-43.462567, -23.024219],
+  [-43.461228, -23.023767], [-43.460305, -23.023450], [-43.458325, -23.022848], [-43.458037, -23.022741],
+  [-43.457745, -23.023505], [-43.458357, -23.023703], [-43.461227, -23.024665], [-43.462264, -23.025011],
+];
+const CAR_FROM: P = [-43.4760, -23.0290];            // carro de som sai do lado do Pontal, pela avenida da praia
+const CAR_FROM_PHONE: P = [-43.4650, -23.0270];      // no celular ele já sai dentro da tela, na orla perto da Ana
+const SPEED = { ana: 95, car: 110 };                 // metros simulados por segundo
 const MAJOR = ['primary', 'secondary', 'trunk', 'tertiary'];
 
 export function meters(a: P, b: P) {
@@ -75,19 +85,17 @@ function nearest(g: ReturnType<typeof emptyGraph>, to: P, minDegree = 1) {
   return best;
 }
 
-/** A Ana cobre as ruas do bairro, rua por rua */
-export function anaStory(m: Pick<MlMap, 'querySourceFeatures'>): Story | null {
-  const g = streetGraph(m, MINOR, ANA_AREA.c, ANA_AREA.half);
-  if (g.adj.size < 20) return null;
-  return coverageWalk(g, meters, nearest(g, [ANA_AREA.c[0] - ANA_AREA.half[0], ANA_AREA.c[1] + ANA_AREA.half[1]], 2), { maxMeters: 4500 });
+/** A Ana varre o bairro em zigue-zague: uma rua na ida, a paralela seguinte na volta */
+export function anaStory(): Story {
+  return pathStory(ANA_ROUTE, meters);
 }
 
 /** O carro de som segue reto pelas avenidas, a partir do lado do Pontal */
-export function carStory(m: Pick<MlMap, 'querySourceFeatures'>): Story | null {
+export function carStory(m: Pick<MlMap, 'querySourceFeatures'>, phone = false): Story | null {
   const c: P = [(VIEW[0][0] + VIEW[1][0]) / 2, (VIEW[0][1] + VIEW[1][1]) / 2];
   const g = streetGraph(m, MAJOR, c, [(VIEW[1][0] - VIEW[0][0]) / 2, (VIEW[1][1] - VIEW[0][1]) / 2]);
   if (g.adj.size < 6) return null;
-  return coverageWalk(g, meters, nearest(g, CAR_FROM), { maxMeters: 4200, rnd: () => 0 });
+  return coverageWalk(g, meters, nearest(g, phone ? CAR_FROM_PHONE : CAR_FROM), { maxMeters: phone ? 1100 : 3000, rnd: () => 0 });
 }
 
 /** Recolore o estilo escuro do OpenFreeMap como no desenho: terra grafite, mar quase preto, ruas cinza; sem ícones de terceiros */
@@ -146,6 +154,7 @@ export default function LoginMap({ onReady, styleUrl = STYLE }: { onReady?: () =
           const s = at(a.story, d);
           (m.getSource(a.source) as GeoJSONSource).setData(line(s.trail));
           a.pill.setLngLat(s.head);
+          keepInside(m, a.pill, s.head);
         }
         if (still) return;
         if (busy) { raf = requestAnimationFrame(frame); return; }
@@ -154,9 +163,18 @@ export default function LoginMap({ onReady, styleUrl = STYLE }: { onReady?: () =
       raf = requestAnimationFrame(frame);
     };
 
+    /** a etiqueta não pode sair da tela (no celular o carro chega na borda): desliza só a etiqueta, a ponta fica no lugar */
+    const keepInside = (map: maplibregl.Map, pill: maplibregl.Marker, at: P) => {
+      const row = pill.getElement().querySelector<HTMLElement>('[data-label]');
+      if (!row) return;
+      const x = map.project(at).x, half = row.offsetWidth / 2, w = map.getContainer().clientWidth, gap = 8;
+      const dx = Math.min(0, w - gap - (x + half)) || Math.max(0, gap - (x - half));
+      row.style.transform = dx ? `translateX(${dx}px)` : '';
+    };
+
     const start = () => {
-      const ana = anaStory(m), car = carStory(m);
-      if (!ana && !car) { if (++tries < 8) timer = setTimeout(() => alive && start(), 1200); return; }
+      const ana = anaStory(), car = carStory(m, m.getContainer().clientWidth < 1024);
+      if (!car && ++tries < 8) { timer = setTimeout(() => alive && start(), 1200); return; } // ruas ainda carregando
       const actors: Actor[] = [];
       for (const [story, who, speed, source] of [[ana, ANA, SPEED.ana, 'trail-ana'], [car, CAR, SPEED.car, 'trail-car']] as const) {
         if (!story) continue;
