@@ -1,9 +1,12 @@
-import { FormEvent, useEffect, useRef, useState } from 'react';
+import { FormEvent, lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Mail, Lock, Eye, EyeOff, ArrowRight, ShieldCheck, ArrowLeft, AlertCircle } from 'lucide-react';
 import { ApiError, post } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { Logo } from '../../brand/Logo';
 import { Button, Checkbox, ErrorBox, Notice } from '../../components/ui';
+
+// O mapa (MapLibre) carrega depois do formulário, para a tela abrir rápido
+const LoginMap = lazy(() => import('./LoginMap'));
 
 const MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
 
@@ -19,22 +22,8 @@ function MapPin({ x, y, w, color }: { x: number; y: number; w: number; color: st
   );
 }
 
-/** Mapa ilustrativo (decorativo, sem dados): rota feita em amarelo cheio, rota planejada tracejada */
-function FieldMap({ compact = false }: { compact?: boolean }) {
-  if (compact) {
-    return (
-      <svg className="absolute inset-0 w-full h-full" viewBox="0 0 390 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-        <rect width="390" height="300" fill="#1E1D1A" />
-        <g stroke="#2F2E29" strokeWidth="9" fill="none" strokeLinecap="round"><path d="M-20 110 C120 90 220 170 410 130" /><path d="M90 -20 C110 120 70 220 120 320" /><path d="M300 -20 C280 120 330 220 300 320" /></g>
-        <g stroke="#282722" strokeWidth="3" fill="none"><path d="M-20 210H410" /><path d="M200 -20V320" /><path d="M0 0 390 300" /></g>
-        <path d="M20 290 C110 260 140 200 190 170 S280 120 310 70 S360 20 380 0" stroke="#F6D35C" strokeWidth="3" fill="none" strokeLinecap="round" />
-        <path d="M40 60 C110 90 150 140 210 150 S300 220 370 260" stroke="#F6D35C" strokeWidth="2" strokeDasharray="2 7" strokeLinecap="round" fill="none" opacity=".7" />
-        <circle cx="190" cy="170" r="30" fill="#F6D35C" opacity=".1" />
-        <MapPin x={179} y={142} w={22} color="#F6D35C" />
-        <MapPin x={303} y={50} w={16} color="#F4F2EA" />
-      </svg>
-    );
-  }
+/** Ilustração (decorativa, sem dados) que aparece enquanto o mapa real carrega, ou se ele não carregar */
+function FieldMap() {
   return (
     <svg className="absolute inset-0 w-full h-full" viewBox="0 0 640 728" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
       <rect width="640" height="728" fill="#1E1D1A" />
@@ -52,15 +41,6 @@ function FieldMap({ compact = false }: { compact?: boolean }) {
       <MapPin x={461} y={232} w={18} color="#F4F2EA" />
       <MapPin x={291} y={275} w={18} color="#F4F2EA" />
     </svg>
-  );
-}
-
-/** Etiqueta do mapa, como anotação num mapa de papel */
-function Tag({ dot, children, className = '', style }: { dot: string; children: React.ReactNode; className?: string; style?: React.CSSProperties }) {
-  return (
-    <div className={`absolute whitespace-nowrap rounded bg-white text-[#1C1B18] px-2.5 py-1.5 text-[11px] font-medium shadow-[0_6px_20px_rgba(0,0,0,.25)] ${className}`} style={{ fontFamily: MONO, ...style }}>
-      <i className="inline-block size-[7px] rounded-full mr-1.5 align-[1px]" style={{ background: dot }} />{children}
-    </div>
   );
 }
 
@@ -177,20 +157,28 @@ export default function Login() {
   const loginError = step === 'login' && !!error;
 
   return (
-    <div className="min-h-full flex flex-col lg:grid lg:grid-cols-[1fr_1.15fr] bg-[#0B0B0A] text-[#F4F2EA]" data-theme="dark">
-      {/* Celular: o mapa vira uma faixa no topo que se dissolve no preto */}
-      <div className="relative h-[260px] shrink-0 overflow-hidden lg:hidden" aria-hidden="true">
-        <FieldMap compact />
-        <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(11,11,10,.35)_0%,rgba(11,11,10,0)_30%,rgba(11,11,10,0)_55%,#0B0B0A_100%)]" />
-        <div className="absolute left-6 top-[max(1.5rem,env(safe-area-inset-top))]"><Logo height={26} className="text-white" /></div>
-        <Tag dot="#F6D35C" style={{ left: '53%', top: '43%' }} className="text-[10px]">Equipe 03 · em rota</Tag>
-      </div>
+    <div className="relative min-h-full flex flex-col bg-[#0B0B0A] text-[#F4F2EA] overflow-hidden" data-theme="dark">
+      {/* Fundo: ilustração enquanto o mapa real carrega (e se ele não carregar) */}
+      <div className="absolute inset-0" aria-hidden="true"><FieldMap /></div>
+      <Suspense fallback={null}><LoginMap /></Suspense>
+      {/* Escurece as bordas e o rodapé para o cartão e o texto ficarem legíveis */}
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_35%,rgba(11,11,10,0)_0%,rgba(11,11,10,.35)_55%,rgba(11,11,10,.85)_100%)]" aria-hidden="true" />
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-2/3 bg-[linear-gradient(180deg,rgba(11,11,10,0)_0%,rgba(11,11,10,.75)_70%,#0B0B0A_100%)]" aria-hidden="true" />
 
-      {/* Formulário */}
-      <section className="relative z-10 flex flex-1 flex-col px-6 pb-8 -mt-7 lg:mt-0 lg:px-16 lg:py-12">
-        <div className="hidden lg:block"><Logo height={30} className="text-white" /></div>
-        <div className="w-full max-w-[400px] mx-auto lg:mx-0 lg:my-auto">
-          <h1 className="text-[28px] lg:text-[34px] leading-[1.15] font-semibold tracking-[-0.01em] text-white">{title}</h1>
+      {/* Topo: marca e legenda do mapa */}
+      <header className="relative z-10 flex items-start justify-between gap-4 px-6 pt-[max(1.5rem,env(safe-area-inset-top))] lg:px-10 lg:pt-8">
+        <Logo height={28} className="text-white" />
+        <div className="hidden sm:flex flex-col items-end gap-1.5 text-[11px] tracking-[.04em] text-[#A8A497]" style={{ fontFamily: MONO }}>
+          <span className="flex items-center gap-2"><i className="inline-block w-5 h-[3px] rounded bg-amarelo" />PERCORRIDO</span>
+          <span className="flex items-center gap-2"><i className="inline-block w-5 border-t-2 border-dotted border-[#F4F2EA]/70" />PLANEJADO</span>
+          <span className="mt-1 text-[#6F6C64]">SIMULAÇÃO · MAPA © OPENSTREETMAP</span>
+        </div>
+      </header>
+
+      {/* Cartão de login: centralizado no rodapé (no celular vira uma folha presa embaixo) */}
+      <main className="relative z-10 mt-auto flex justify-center sm:px-6 sm:pb-10 lg:pb-14">
+        <div className="w-full sm:max-w-[440px] rounded-t-3xl sm:rounded-2xl border-t sm:border border-white/10 bg-[#141413]/75 backdrop-blur-xl shadow-[0_30px_80px_rgba(0,0,0,.55)] px-6 pt-7 pb-[max(1.75rem,env(safe-area-inset-bottom))] sm:p-8">
+          <h1 className="text-[26px] sm:text-[28px] leading-[1.15] font-semibold tracking-[-0.01em] text-white">{title}</h1>
 
           {step === 'login' && (
             <form onSubmit={submitLogin} className="mt-2.5" noValidate>
@@ -220,7 +208,7 @@ export default function Login() {
               <Button type="submit" variant="primary" loading={busy} className={primaryCls}>
                 Entrar <ArrowRight className="size-[18px]" />
               </Button>
-              <p className="mt-5 text-[13px] text-[#9D9A90] text-center lg:text-left">Ainda não tem acesso? Peça ao gestor da sua equipe.</p>
+              <p className="mt-5 text-[13px] text-[#9D9A90] text-center">Ainda não tem acesso? Peça ao gestor da sua equipe.</p>
             </form>
           )}
 
@@ -262,20 +250,7 @@ export default function Login() {
             </form>
           )}
         </div>
-        <div className="hidden lg:block text-xs text-[#5F5D57]">RASTRO · Gestão Hummm</div>
-      </section>
-
-      {/* Computador: o mapa como palco do produto, num quadro escuro */}
-      <section className="relative hidden lg:block m-4 rounded-[10px] overflow-hidden border border-[#2A2925] bg-[#1E1D1A]" aria-hidden="true">
-        <FieldMap />
-        <Tag dot="#8C887C" style={{ left: '7%', top: '13%' }}>Rota planejada</Tag>
-        <Tag dot="#3C8B4A" style={{ left: '62%', top: '27%' }}>Visita concluída</Tag>
-        <Tag dot="#F6D35C" style={{ left: '48%', top: '52%' }}>Equipe 03 · em rota</Tag>
-        <div className="absolute left-7 right-7 bottom-7">
-          <p className="text-[22px] leading-[1.3] font-medium max-w-[440px]">O território que você planejou, comparado com o percurso que a equipe fez de verdade.</p>
-          <small className="block mt-2.5 text-[11px] tracking-[.04em] text-[#A8A497]" style={{ fontFamily: MONO }}>MAPA ILUSTRATIVO · PERCURSO × PLANEJAMENTO</small>
-        </div>
-      </section>
+      </main>
     </div>
   );
 }
