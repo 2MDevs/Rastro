@@ -1,36 +1,40 @@
-import { FormEvent, useEffect, useRef, useState } from 'react';
-import { Mail, Lock, Eye, EyeOff, ArrowRight, MapPin, Map as MapIcon, BarChart3, Users, ShieldCheck, ArrowLeft } from 'lucide-react';
+import { FormEvent, lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { Mail, Lock, Eye, EyeOff, ArrowRight, ShieldCheck, ArrowLeft, AlertCircle } from 'lucide-react';
 import { ApiError, post } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { Logo } from '../../brand/Logo';
 import { Button, Checkbox, ErrorBox, Notice } from '../../components/ui';
+import StoryIllustration from './StoryIllustration';
 
-/** Ilustração de fundo: malha de ruas estilizada (decorativa, sem dados) */
-function StreetGrid() {
+// O mapa (MapLibre) carrega depois do formulário, para a tela abrir rápido
+const LoginMap = lazy(() => import('./LoginMap'));
+
+
+/** Campo com nome visível acima (não some ao digitar) */
+function Field({ label, icon, invalid, children }: { label: string; icon: React.ReactNode; invalid?: boolean; children: React.ReactNode }) {
   return (
-    <svg className="absolute inset-0 w-full h-full" viewBox="0 0 800 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-      <g stroke="#3A3A35" strokeWidth="1" fill="none" opacity="0.55">
-        {Array.from({ length: 18 }).map((_, i) => <path key={`h${i}`} d={`M-50 ${60 + i * 52} L 900 ${20 + i * 52 + (i % 3) * 14}`} />)}
-        {Array.from({ length: 16 }).map((_, i) => <path key={`v${i}`} d={`M${40 + i * 58} -40 L ${10 + i * 58 + (i % 4) * 10} 960`} />)}
-      </g>
-      <g stroke="#4A4A4A" strokeWidth="5" fill="none" opacity="0.5">
-        <path d="M-40 640 C 200 600, 380 520, 860 300" />
-        <path d="M120 -20 C 180 300, 260 620, 330 960" />
-      </g>
-    </svg>
+    <label className="block">
+      <span className="block text-[13px] font-medium text-[#DCDAD2] mb-1.5">{label}</span>
+      <div className={`flex items-center gap-2.5 h-[52px] lg:h-12 rounded-lg lg:rounded-md border bg-[#151513] px-3.5 text-white transition-[border-color,box-shadow] focus-within:border-amarelo focus-within:shadow-[0_0_0_3px_rgba(246,211,92,.25)] ${invalid ? 'border-[#E5604D]' : 'border-[#2E2D29]'}`}>
+        <span className="text-[#77746B]">{icon}</span>
+        {children}
+      </div>
+    </label>
   );
 }
 
-function Field({ icon, children }: { icon: React.ReactNode; children: React.ReactNode }) {
+function FieldError({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex items-center gap-3 h-14 rounded-xl border border-[#34342F] bg-[#202020] px-4 focus-within:border-amarelo transition-colors">
-      <span className="text-[#9C9A92]">{icon}</span>
-      {children}
-    </div>
+    <p id="login-erro" role="alert" className="flex items-start gap-1.5 mt-1.5 text-[12.5px] leading-snug text-[#F08B7A]">
+      <AlertCircle className="size-4 shrink-0 mt-px" />{children}
+    </p>
   );
 }
 
-const inputCls = 'flex-1 bg-transparent text-white placeholder:text-[#8C8A82] text-[15px] outline-none';
+// 16px no celular: o iPhone não dá zoom ao tocar no campo
+const inputCls = 'flex-1 min-w-0 bg-transparent text-white placeholder:text-[#6F6C64] text-base lg:text-[15px] outline-none';
+const primaryCls = 'w-full h-[54px] lg:h-[50px] rounded-lg lg:rounded-md text-base lg:text-[15px] font-semibold hover:bg-[#FFE27A]';
+const linkCls = 'text-[13px] text-[#F4F2EA] lg:text-[#9D9A90] hover:text-amarelo';
 
 const PENDING_KEY = 'rastro-login-codigo';
 function readPending(): { email: string; challenge: any } | null {
@@ -53,6 +57,11 @@ export default function Login() {
   const [email, setEmail] = useState(saved?.email ?? '');
   const [password, setPassword] = useState('');
   const [show, setShow] = useState(false);
+  const [liveMap, setLiveMap] = useState(false);
+  // Login em dois passos: primeiro o e-mail (confere se o usuário existe), depois a senha
+  const [identified, setIdentified] = useState(false);
+  const emailRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
@@ -69,12 +78,25 @@ export default function Login() {
     return () => clearTimeout(t);
   }, [resendIn]);
   useEffect(() => { if (step === 'code') codeRef.current?.focus(); }, [step]);
+  useEffect(() => { if (identified) passwordRef.current?.focus(); }, [identified]);
 
   const fail = (err: unknown) => setError(err instanceof ApiError ? err.message : 'Não foi possível entrar agora.');
 
   async function submitLogin(e: FormEvent) {
     e.preventDefault();
-    setBusy(true); setError(null); setInfo(null);
+    // O botão fica sempre amarelo cheio (desativado ele parecia quebrado): a falta de dado vira aviso no campo
+    setInfo(null);
+    if (!identified) {
+      if (!email.trim()) { setError('Digite o seu e-mail para continuar.'); return; }
+      setBusy(true); setError(null);
+      try {
+        await post('/api/auth/check-email', { email: email.trim() });
+        setIdentified(true);
+      } catch (err) { fail(err); } finally { setBusy(false); }
+      return;
+    }
+    if (!password) { setError('Digite a sua senha para entrar.'); return; }
+    setBusy(true); setError(null);
     try {
       const r = await post('/api/auth/login', { email: email.trim(), password });
       if (r.require2FA) {
@@ -121,78 +143,93 @@ export default function Login() {
     } catch (err) { fail(err); } finally { setBusy(false); }
   }
 
-  return (
-    <div className="min-h-full grid lg:grid-cols-[1.15fr_1fr] bg-[#141413] text-white" data-theme="dark">
-      {/* Lado da marca */}
-      <section className="relative hidden lg:flex flex-col justify-between overflow-hidden p-14 bg-[#161615]">
-        <StreetGrid />
-        <div className="relative"><Logo height={64} tagline className="text-white" /></div>
-        <div className="relative max-w-md">
-          <h1 className="text-[34px] leading-tight font-medium">Mais controle para cada passo da sua <span className="text-amarelo">operação.</span></h1>
-          <p className="mt-4 text-[#B9B6AA] leading-relaxed">Planeje territórios, acompanhe percursos realizados e transforme o deslocamento das equipes externas em cobertura estimada.</p>
-        </div>
-        <ul className="relative grid grid-cols-4 gap-0 max-w-xl text-sm text-[#D8D5CB]">
-          {[
-            { i: <MapPin className="size-6 text-amarelo" />, t: 'Rastreamento em campo' },
-            { i: <MapIcon className="size-6 text-amarelo" />, t: 'Gestão territorial' },
-            { i: <BarChart3 className="size-6 text-amarelo" />, t: 'Análise de cobertura' },
-            { i: <Users className="size-6 text-amarelo" />, t: 'Equipes externas' },
-          ].map((f, idx) => (
-            <li key={f.t} className={`px-4 ${idx ? 'border-l border-[#34342F]' : 'pl-0'}`}>{f.i}<div className="mt-2 leading-snug">{f.t}</div></li>
-          ))}
-        </ul>
-      </section>
+  const title = step === 'code' ? 'Confirme que é você.' : step === 'forgot' ? 'Vamos criar uma nova senha.' : 'Bom te ver de novo.';
+  // o erro aparece embaixo do campo do passo atual
+  const emailError = step === 'login' && !identified && !!error;
+  const passwordError = step === 'login' && identified && !!error;
 
-      {/* Formulário */}
-      <section className="relative flex flex-col justify-center px-6 sm:px-14 py-12 border-l border-[#262624]">
-        <div className="absolute top-8 right-8 hidden sm:flex items-center gap-2 text-xs text-[#8C8A82]"><span className="w-6 h-px bg-amarelo" /> RASTRO · Gestão Hummm</div>
-        <div className="w-full max-w-md mx-auto">
-          <p className="text-[#D8D5CB] text-lg">Bem-vindo(a) ao</p>
-          <Logo height={58} tagline className="text-white mt-1" />
+  return (
+    <div className="relative min-h-full flex flex-col bg-[#0B0B0A] text-[#F4F2EA] overflow-hidden" data-theme="dark">
+      {/* Fundo: ilustração enquanto o mapa real carrega (e se ele não carregar) */}
+      <div className="absolute inset-0" aria-hidden="true"><StoryIllustration running={!liveMap} /></div>
+      <Suspense fallback={null}><LoginMap onReady={() => setLiveMap(true)} /></Suspense>
+      {/* No celular, escurece embaixo para o cartão; no computador o cartão fica sobre o mar, sem véu */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-2/3 lg:hidden bg-[linear-gradient(180deg,rgba(11,11,10,0)_0%,rgba(11,11,10,.75)_70%,#0B0B0A_100%)]" aria-hidden="true" />
+
+      {/* Marca no canto, como no desenho */}
+      <header className="relative z-10 px-4 pt-[max(1rem,env(safe-area-inset-top))] lg:px-6 lg:pt-6">
+        <div className="inline-flex flex-col rounded-xl bg-[#141413]/85 backdrop-blur-md px-4 py-3">
+          <span className="text-[13px] lg:text-[15px] text-[#D8D5CB]">Bem-vindo(a) ao</span>
+          <Logo height={40} tagline className="text-white mt-1" />
+        </div>
+      </header>
+
+      {/* Cartão de login: sobre o mar, embaixo à direita no computador (no celular vira uma folha presa embaixo) */}
+      <main className="relative z-10 mt-auto flex justify-center sm:px-6 sm:pb-10 lg:justify-end lg:px-[6vw] lg:pb-[8vh]">
+        <div className="w-full sm:max-w-[440px] rounded-t-3xl sm:rounded-2xl border-t sm:border border-white/10 lg:border-2 lg:border-[#2E2D29] bg-[#141413]/90 backdrop-blur-xl shadow-[0_30px_80px_rgba(0,0,0,.55)] px-6 pt-7 pb-[max(1.75rem,env(safe-area-inset-bottom))] sm:p-8">
+          <h1 className="text-[26px] sm:text-[28px] leading-[1.15] font-semibold tracking-[-0.01em] text-white">{title}</h1>
 
           {step === 'login' && (
-            <form onSubmit={submitLogin} className="mt-9 space-y-4" noValidate>
-              <p className="text-[#B9B6AA] text-sm mb-6">Faça seu login para acessar o sistema e continuar sua operação.</p>
-              {info && <Notice tone="ok">{info}</Notice>}
-              {error && <ErrorBox>{error}</ErrorBox>}
-              <Field icon={<Mail className="size-5" />}>
-                <input className={inputCls} type="email" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="E-mail" value={email} onChange={(e) => setEmail(e.target.value)} required aria-label="E-mail" />
-              </Field>
-              <Field icon={<Lock className="size-5" />}>
-                <input className={inputCls} type={show ? 'text' : 'password'} autoComplete="current-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="Senha" value={password} onChange={(e) => setPassword(e.target.value)} required aria-label="Senha" />
-                <button type="button" onClick={() => setShow((s) => !s)} className="text-[#9C9A92] hover:text-white" aria-label={show ? 'Ocultar senha' : 'Mostrar senha'}>
-                  {show ? <EyeOff className="size-5" /> : <Eye className="size-5" />}
-                </button>
-              </Field>
-              <Button type="submit" variant="primary" loading={busy} className="w-full h-14 text-base" disabled={!email || !password}>
-                Entrar <ArrowRight className="size-5" />
-              </Button>
-              <div className="flex justify-end">
-                <button type="button" onClick={() => { setStep('forgot'); setError(null); setInfo(null); }} className="text-sm text-[#D8D5CB] underline underline-offset-4 hover:text-amarelo">Esqueceu sua senha?</button>
+            <form onSubmit={submitLogin} className="mt-2.5" noValidate>
+              <p className="text-[#9D9A90] text-sm lg:text-[15px] mb-6 lg:mb-8 max-w-[340px]">
+                {identified ? 'Agora digite a sua senha.' : 'Entre para planejar territórios e acompanhar suas equipes em campo.'}
+              </p>
+              {info && <div className="mb-4"><Notice tone="ok">{info}</Notice></div>}
+              <div className="space-y-3.5 lg:space-y-4">
+                <div>
+                  <Field label="E-mail" icon={<Mail className="size-[18px]" />} invalid={emailError}>
+                    <input ref={emailRef} className={inputCls} type="email" inputMode="email" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="nome@empresa.com.br"
+                      value={email} onChange={(e) => { setEmail(e.target.value); if (identified) { setIdentified(false); setPassword(''); } if (error) setError(null); }}
+                      required aria-invalid={emailError} aria-describedby={emailError ? 'login-erro' : undefined} />
+                    {identified && (
+                      <button type="button" onClick={() => { setIdentified(false); setPassword(''); setError(null); setTimeout(() => emailRef.current?.focus()); }} className="text-[13px] text-[#9D9A90] hover:text-amarelo">Trocar</button>
+                    )}
+                  </Field>
+                  {emailError && <FieldError>{error}</FieldError>}
+                </div>
+                {identified && (
+                  <div>
+                    <Field label="Senha" icon={<Lock className="size-[18px]" />} invalid={passwordError}>
+                      <input ref={passwordRef} className={inputCls} type={show ? 'text' : 'password'} autoComplete="current-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="••••••••"
+                        value={password} onChange={(e) => { setPassword(e.target.value); if (error) setError(null); }} required aria-invalid={passwordError} aria-describedby={passwordError ? 'login-erro' : undefined} />
+                      <button type="button" onClick={() => setShow((s) => !s)} className="text-[#77746B] hover:text-white" aria-label={show ? 'Ocultar senha' : 'Mostrar senha'}>
+                        {show ? <EyeOff className="size-[18px]" /> : <Eye className="size-[18px]" />}
+                      </button>
+                    </Field>
+                    {passwordError && <FieldError>{error}</FieldError>}
+                  </div>
+                )}
               </div>
+              <div className="flex justify-end mt-2 mb-5 lg:mb-6">
+                <button type="button" onClick={() => { setStep('forgot'); setError(null); setInfo(null); }} className={linkCls}>Esqueceu a senha?</button>
+              </div>
+              <Button type="submit" variant="primary" loading={busy} className={primaryCls}>
+                {identified ? 'Entrar' : 'Continuar'} <ArrowRight className="size-[18px]" />
+              </Button>
+              <p className="mt-5 text-[13px] text-[#9D9A90] text-center">Ainda não tem acesso? Peça ao gestor da sua equipe.</p>
             </form>
           )}
 
           {step === 'code' && challenge && (
-            <form onSubmit={submitCode} className="mt-9 space-y-4">
-              <div className="flex items-start gap-3 text-sm text-[#D8D5CB]">
+            <form onSubmit={submitCode} className="mt-2.5 space-y-4">
+              <div className="flex items-start gap-3 text-sm text-[#9D9A90] mb-6">
                 <ShieldCheck className="size-5 text-amarelo shrink-0 mt-0.5" />
-                <p>{challenge.firstAccess ? 'Primeiro acesso: ' : 'Dispositivo novo: '}enviamos um código de 6 números para <strong className="text-white">{challenge.maskedEmail}</strong>. Ele vale por {challenge.expiresInMinutes ?? 10} minutos.</p>
+                <p>{challenge.firstAccess ? 'Primeiro acesso: ' : 'Dispositivo novo: '}enviamos um código de 6 números para <strong className="text-white font-medium">{challenge.maskedEmail}</strong>. Ele vale por {challenge.expiresInMinutes ?? 10} minutos.</p>
               </div>
               {info && <Notice tone="ok">{info}</Notice>}
               {error && <ErrorBox>{error}</ErrorBox>}
               <input ref={codeRef} inputMode="numeric" autoComplete="one-time-code" maxLength={7} value={code}
                 onChange={(e) => setCode(e.target.value.replace(/[^\d]/g, '').slice(0, 6))}
-                className="w-full h-16 rounded-xl border border-[#34342F] bg-[#202020] text-center text-3xl tracking-[0.5em] font-semibold text-white outline-none focus:border-amarelo"
+                className="w-full h-16 rounded-lg border border-[#2E2D29] bg-[#151513] text-center text-3xl tracking-[0.5em] font-semibold text-white outline-none transition-[border-color,box-shadow] focus:border-amarelo focus:shadow-[0_0_0_3px_rgba(246,211,92,.25)]"
                 aria-label="Código de verificação" placeholder="••••••" />
-              <div className="rounded-xl border border-[#34342F] p-3">
+              <div className="rounded-lg border border-[#2E2D29] bg-[#151513] p-3">
                 <Checkbox checked={trust} onChange={setTrust} label={<span className="text-white">Confiar neste dispositivo por 30 dias</span>}
                   description="Use só no seu computador ou celular. Em aparelhos compartilhados, deixe desmarcado." />
               </div>
-              <Button type="submit" variant="primary" loading={busy} className="w-full h-14 text-base" disabled={code.length !== 6}>Confirmar código</Button>
+              <Button type="submit" variant="primary" loading={busy} className={primaryCls} disabled={code.length !== 6}>Confirmar código</Button>
               <div className="flex items-center justify-between text-sm">
-                <button type="button" className="inline-flex items-center gap-1 text-[#B9B6AA] hover:text-white" onClick={() => { writePending(null); setStep('login'); setError(null); setInfo(null); }}><ArrowLeft className="size-4" /> Voltar</button>
-                <button type="button" disabled={resendIn > 0} onClick={resend} className="text-[#D8D5CB] underline underline-offset-4 disabled:no-underline disabled:text-[#77746B]">
+                <button type="button" className="inline-flex items-center gap-1 text-[#9D9A90] hover:text-white" onClick={() => { writePending(null); setStep('login'); setError(null); setInfo(null); }}><ArrowLeft className="size-4" /> Voltar</button>
+                <button type="button" disabled={resendIn > 0} onClick={resend} className="text-[#F4F2EA] underline underline-offset-4 hover:text-amarelo disabled:no-underline disabled:text-[#6F6C64]">
                   {resendIn > 0 ? `Reenviar em ${resendIn}s` : 'Reenviar código'}
                 </button>
               </div>
@@ -200,19 +237,18 @@ export default function Login() {
           )}
 
           {step === 'forgot' && (
-            <form onSubmit={submitForgot} className="mt-9 space-y-4">
-              <p className="text-[#B9B6AA] text-sm">Informe o seu e-mail. Se ele estiver cadastrado, você vai receber um link (válido por 30 minutos) para criar uma nova senha.</p>
+            <form onSubmit={submitForgot} className="mt-2.5 space-y-4">
+              <p className="text-[#9D9A90] text-sm lg:text-[15px] mb-6">Informe o seu e-mail. Se ele estiver cadastrado, você vai receber um link (válido por 30 minutos) para criar uma nova senha.</p>
               {error && <ErrorBox>{error}</ErrorBox>}
-              <Field icon={<Mail className="size-5" />}>
-                <input className={inputCls} type="email" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="E-mail" value={email} onChange={(e) => setEmail(e.target.value)} required aria-label="E-mail" />
+              <Field label="E-mail" icon={<Mail className="size-[18px]" />}>
+                <input className={inputCls} type="email" inputMode="email" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="nome@empresa.com.br" value={email} onChange={(e) => setEmail(e.target.value)} required />
               </Field>
-              <Button type="submit" variant="primary" loading={busy} className="w-full h-14 text-base" disabled={!email}>Enviar link</Button>
-              <button type="button" className="inline-flex items-center gap-1 text-sm text-[#B9B6AA] hover:text-white" onClick={() => { setStep('login'); setError(null); }}><ArrowLeft className="size-4" /> Voltar ao login</button>
+              <Button type="submit" variant="primary" loading={busy} className={primaryCls} disabled={!email}>Enviar link</Button>
+              <button type="button" className="inline-flex items-center gap-1 text-sm text-[#9D9A90] hover:text-white" onClick={() => { setStep('login'); setError(null); }}><ArrowLeft className="size-4" /> Voltar ao login</button>
             </form>
           )}
         </div>
-        <div className="absolute bottom-8 right-8 flex items-center gap-2 text-xs text-[#77746B]"><span className="w-6 h-px bg-amarelo" /> RASTRO</div>
-      </section>
+      </main>
     </div>
   );
 }

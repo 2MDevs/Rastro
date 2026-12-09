@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import { Router, Request } from 'express';
 import bcrypt from 'bcryptjs';
+import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import { pool, tx } from '../db';
 import { h, HttpError, parse, clientIp, deviceLabel } from '../http';
@@ -48,6 +49,29 @@ export async function publicUser(user: SessionUser) {
 }
 
 // ---------------------------------------------------------------- 1. login (senha)
+/**
+ * Primeiro passo do login: confere se o e-mail tem acesso antes de pedir a senha.
+ * Decisão do Marcos (dez/2026): dizer "usuário inexistente" ajuda quem digitou errado. Isso revela quais
+ * e-mails existem, então este passo tem limite próprio por endereço e fica registrado na auditoria.
+ */
+// Limite próprio: não gasta as tentativas de senha, mas impede varrer a lista de e-mails
+const checkEmailLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, limit: Number(process.env.AUTH_RATE_LIMIT || 10) * 3, standardHeaders: true, legacyHeaders: false,
+  message: { error: 'Muitas tentativas a partir deste endereço. Aguarde 15 minutos e tente novamente.' },
+});
+authRouter.post('/check-email', checkEmailLimiter, h(async (req, res) => {
+  const body = parse(z.object({ email: z.string().trim().min(3).max(200) }), req.body);
+  const { rows } = await pool.query('SELECT id, email, name, status, password_hash FROM users WHERE LOWER(email) = LOWER($1)', [body.email]);
+  const user = rows[0];
+  if (!user) {
+    await anonAudit(req, null, 'LOGIN_FAILED', 'DENIED', 'Identificação com e-mail não cadastrado.');
+    throw new HttpError(404, 'Usuário inexistente. Confira o e-mail ou peça acesso ao gestor da sua equipe.');
+  }
+  if (user.status !== 'ACTIVE') throw new HttpError(403, 'Este acesso está bloqueado. Fale com a administração.');
+  if (!user.password_hash) throw new HttpError(400, 'Este acesso ainda não tem senha. Use o link recebido por e-mail ou peça um novo à administração.');
+  return res.json({ ok: true });
+}));
+
 authRouter.post('/login', authLimiter, h(async (req, res) => {
   const body = parse(z.object({ email: z.string().trim().min(3).max(200), password: z.string().min(1).max(200) }), req.body);
   const { rows } = await pool.query('SELECT * FROM users WHERE LOWER(email) = LOWER($1)', [body.email]);

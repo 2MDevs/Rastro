@@ -198,3 +198,20 @@ describe('cabeçalhos de segurança', () => {
     expect(JSON.stringify(r.body)).not.toMatch(/SyntaxError|at .*\.ts/);
   });
 });
+
+describe('login em dois passos: primeiro o e-mail', () => {
+  it('e-mail cadastrado segue para a senha; inexistente diz "usuário inexistente"', async () => {
+    const u = await createUser('PROMOTER');
+    const ok = await request(app).post('/api/auth/check-email').send({ email: `  ${u.email.toUpperCase()} ` });
+    expect(ok.status).toBe(200);
+    expect(ok.body).toEqual({ ok: true });
+    const none = await request(app).post('/api/auth/check-email').send({ email: 'ninguem@teste.local' });
+    expect(none.status).toBe(404);
+    expect(none.body.error).toMatch(/Usuário inexistente/);
+  });
+  it('acesso bloqueado avisa já no e-mail', async () => {
+    const u = await createUser('PROMOTER', { status: 'BLOCKED' });
+    const r = await request(app).post('/api/auth/check-email').send({ email: u.email });
+    expect(r.status).toBe(403);
+  });
+});
