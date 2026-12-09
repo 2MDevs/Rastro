@@ -54,6 +54,10 @@ export interface MapViewProps {
   /** muda o valor para reenquadrar o mapa nos dados */
   fitKey?: string | number;
   /** folga nas bordas ao reenquadrar (para não ficar embaixo de botões flutuantes) */
+  /** afastar o zoom depois de enquadrar (visão mais panorâmica) */
+  fitZoomOut?: number;
+  /** botões + e − do mapa (padrão: mostrar) */
+  navigation?: boolean;
   fitPadding?: number | { top: number; right: number; bottom: number; left: number };
   focus?: { center: LatLng; zoom?: number; key: string | number } | null;
   /** desenho de perímetro */
@@ -210,7 +214,7 @@ export function MapView(props: MapViewProps) {
       }, 800);
     });
     m.touchZoomRotate.disableRotation();
-    m.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+    if (propsRef.current.navigation !== false) m.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
     m.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
     bindEvents(m);
     m.on('style.load', () => {
@@ -427,8 +431,12 @@ export function MapView(props: MapViewProps) {
     // Primeiro enquadramento sem animação (não baixa blocos do caminho); os seguintes animam
     const duration = fittedOnce.current ? 600 : 0;
     fittedOnce.current = true;
-    if (coords.length === 1) m.jumpTo({ center: coords[0], zoom: 15 });
-    else m.fitBounds(b, { padding: fitData.fitPadding ?? 60, maxZoom: 16, duration });
+    const out = fitData.fitZoomOut ?? 0;
+    if (coords.length === 1) m.jumpTo({ center: coords[0], zoom: 15 - out });
+    else if (out) {
+      const cam = m.cameraForBounds(b, { padding: fitData.fitPadding ?? 60, maxZoom: 16 });
+      if (cam) m.easeTo({ center: cam.center, zoom: (cam.zoom ?? 12) - out, duration });
+    } else m.fitBounds(b, { padding: fitData.fitPadding ?? 60, maxZoom: 16, duration });
   }, [ready, props.fitKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
