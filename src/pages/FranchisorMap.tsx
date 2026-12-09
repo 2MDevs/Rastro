@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Plus, LocateFixed, Radio, ChevronDown, ChevronUp, MapPin } from 'lucide-react';
+import { Plus, ListFilter, LocateFixed, Radio, ChevronDown, ChevronUp, MapPin } from 'lucide-react';
 import { DEFAULT_FILTER, sameRules, setFilter, useMapFilter } from '../lib/mapFilter';
 import { get, qs } from '../lib/api';
 import { useAuth } from '../lib/auth';
@@ -120,7 +120,7 @@ export default function FranchisorMap() {
         }} />
 
       {/* Indicadores da rede: barra pequena no topo; o botão de configuração escolhe período e indicadores */}
-      <NetworkBar config={bar} onConfig={setBar} onFilter={() => navigate('/filtragem')} filterActive={!sameRules(filter, DEFAULT_FILTER)} data={{ totals: t, stores: stores.length, live: live.data?.length ?? 0, leaflets: t?.leafletsDelivered ?? null }} />
+      <NetworkBar config={bar} onConfig={setBar} data={{ totals: t, stores: stores.length, live: live.data?.length ?? 0, leaflets: t?.leafletsDelivered ?? null }} />
       {missing > 0 && (
         <Link to="/unidades" className="absolute left-[4.25rem] top-[calc(0.75rem+env(safe-area-inset-top))] z-10 hidden md:inline-flex items-center gap-1.5 h-11 rounded-full border border-line bg-panel/80 backdrop-blur-md shadow-lg px-3 text-xs text-warn hover:underline">
           <MapPin className="size-3.5" /> {missing} loja(s) sem localização
@@ -129,6 +129,11 @@ export default function FranchisorMap() {
 
       {/* Botões do mapa (abaixo do zoom) */}
       <div className="absolute right-3 top-[calc(4.5rem+env(safe-area-inset-top))] max-sm:top-[calc(9rem+env(safe-area-inset-top))] z-10 flex flex-col items-end gap-2 pointer-events-none">
+        {/* Filtragem do mapa: só o ícone; o nome abre ao passar o mouse. Ponto amarelo = filtro ligado */}
+        <button type="button" onClick={() => navigate('/filtragem')} title="Filtragem do mapa" aria-label="Filtragem do mapa" className={cx(toolBtn, 'relative')}>
+          <ListFilter className="size-4 shrink-0" /><Reveal>Filtragem</Reveal>
+          {!sameRules(filter, DEFAULT_FILTER) && <span className="absolute -top-1 -right-1 size-2.5 rounded-full bg-amarelo border-2 border-panel" />}
+        </button>
         {/* Atalhos de filtragem criados na janela "Filtragem" */}
         {shortcuts.map((sc) => {
           const on = sameRules(sc.rules, filter);
