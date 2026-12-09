@@ -135,4 +135,4 @@ body {
 .rs-start-in { animation: rs-start-in .16s ease-out; transform-origin: top left; }
 .no-scrollbar { scrollbar-width: none; } .no-scrollbar::-webkit-scrollbar { display: none; }
 /* Área de trabalho da Matriz: sem régua de escala no mapa do fundo (os botões ocupam o canto) */
-.rs-immersive > .relative > .relative .maplibregl-ctrl-bottom-left { display: none; }
+.rs-immersive > .relative > div > .maplibregl-map .maplibregl-ctrl-scale { display: none; }
