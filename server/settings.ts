@@ -76,6 +76,10 @@ export const SETTINGS: Record<string, SettingDef> = {
   COVERAGE_MIN_POINTS: {
     label: 'Mínimo de pontos válidos para calcular a cobertura', group: 'coverage', kind: 'int', default: '10', min: 2, max: 1000,
   },
+  TRACK_DISPLAY_MAX_SPEED_KMH: {
+    label: 'Velocidade máxima para desenhar o percurso no mapa (km/h)', group: 'coverage', kind: 'int', default: '130', min: 5, max: 250,
+    help: 'Só para mostrar o caminho no mapa: liga o deslocamento de ônibus ou carro entre um ponto de panfletagem e outro. A cobertura das ruas continua usando a velocidade máxima de quem anda a pé.',
+  },
   TRACK_MAX_GAP_SECONDS: {
     label: 'Intervalo máximo entre pontos para ligar o trajeto (segundos)', group: 'coverage', kind: 'int', default: '120', min: 10, max: 3600,
     help: 'Acima disso o percurso é interrompido no mapa (não liga pontos distantes no tempo).',

@@ -53,7 +53,7 @@ Configurações recomendadas (já vão no botão): precisão **mais alta (Highes
 ## Detalhes técnicos
 
 - Link da loja: `https://rastro.gestaohummm.com.br/l/<código-da-loja>`. Tela do app Android: `/c`.
-- API sem login: `POST /api/field/redeem` (nome + código), `GET /api/field/me`, `POST /api/field/points` (app Android), `POST /api/field/finish`. O acesso fica num cookie (`rastro_campo`) que vale até 1 hora depois do vencimento, para o app mandar o que ficou guardado sem internet. Pontos capturados depois do fim são descartados.
+- API sem login: `POST /api/field/redeem` (nome + código), `GET /api/field/me`, `POST /api/field/points` (app Android), `POST /api/field/finish`. O acesso fica num cookie (`rastro_campo`) que vale até 24 horas depois do vencimento, para o app mandar o que ficou guardado sem internet. Pontos capturados depois do fim são descartados.
 - Gestão: `GET/POST /api/field-codes`, `POST /api/field-codes/{id}/revoke`, `POST /api/field-codes/passes/{id}/end`.
 - iPhone: as posições chegam pelo Traccar Client em `/api/gps/osmand` e entram no percurso aberto pelo código (ver [integracao-gps.md](integracao-gps.md)). Link de configuração: `org.traccar.client://config?url=...&id=...&accuracy=highest&distance=10&interval=10&buffer=true`.
 - Cada nome vira um divulgador da loja (perfil Divulgador, sem e-mail e sem senha). O mesmo nome na mesma loja é a mesma pessoa nos relatórios.

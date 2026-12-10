@@ -191,6 +191,11 @@ export interface TrackParams {
   maxGapSeconds: number;
   maxGapMeters: number;
   maxSpeedKmh: number;
+  /**
+   * Distância máxima entre dois pontos seguidos para ligar a linha (padrão: maxGapMeters).
+   * No desenho do mapa é maior, para ligar deslocamentos de ônibus/carro (pontos a 200-300 m um do outro).
+   */
+  maxLinkMeters?: number;
   /** Trechos sem sinal até esta distância/tempo viram "trecho estimado" (0 = não estima) */
   bridgeMaxMeters?: number;
   bridgeMaxSeconds?: number;
@@ -233,6 +238,7 @@ export function buildTrack(points: TrackPoint[], p: TrackParams): TrackResult {
   let lastT = 0;
   let skipped = 0;
   const maxSpeed = p.maxSpeedKmh / 3.6;
+  const linkM = Math.max(p.maxLinkMeters ?? p.maxGapMeters, p.maxGapMeters);
   const still = p.stillRadiusM ?? 0;
   // parado: centro de onde a pessoa está e pontos que ainda precisam confirmar que ela andou
   let anchor: { c: LngLat; n: number } | null = null;
@@ -263,7 +269,7 @@ export function buildTrack(points: TrackPoint[], p: TrackParams): TrackResult {
     const dist = haversine(prev, here);
     // Muito tempo sem ponto, mas quase no mesmo lugar (parado no sinal, conversando com cliente): continua a linha
     const stoppedNearby = dt > p.maxGapSeconds && dist <= p.maxGapMeters;
-    if (!stoppedNearby && (dt > p.maxGapSeconds || (dist > p.maxGapMeters && dt > 0 && dist / dt <= maxSpeed))) {
+    if (!stoppedNearby && (dt > p.maxGapSeconds || (dist > linkM && dt > 0 && dist / dt <= maxSpeed))) {
       // intervalo grande: novo trecho, sem ligar os pontos medidos
       const bridgeOk = (p.bridgeMaxMeters ?? 0) > 0 && dt > 0 && dist <= (p.bridgeMaxMeters ?? 0)
         && dt <= (p.bridgeMaxSeconds ?? 0) && dist / dt <= maxSpeed;
@@ -272,7 +278,7 @@ export function buildTrack(points: TrackPoint[], p: TrackParams): TrackResult {
       current.push(here); curT.push(t); lastT = t; skipped = 0; res.validPoints++;
       continue;
     }
-    if (dt <= 0 ? dist > 5 : dist / dt > maxSpeed || dist > p.maxGapMeters) {
+    if (dt <= 0 ? dist > 5 : dist / dt > maxSpeed || dist > linkM) {
       // salto impossível: provável erro de sinal. Depois de 3 seguidos, recomeça a partir daqui.
       skipped++;
       res.discarded.jumps++;

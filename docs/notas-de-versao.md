@@ -171,3 +171,9 @@ As notas de cada atualização aparecem dentro do sistema (Sistema › Artefatos
 - Em cima ficam o nome da tela, a seta de voltar (nas telas de detalhe), o sino de avisos e o menu **⋮** com a conta: Segurança da conta, tema claro/escuro, voltar ao Painel Matriz (na visão de uma loja) e Sair.
 - O botão **voltar do celular** agora funciona: volta para a tela anterior, fecha o menu aberto e, a partir de qualquer atalho, volta para o mapa antes de sair.
 - No computador nada muda: continua a área de trabalho com janelas e abas.
+
+## Percurso de ônibus/carro sem falhas no mapa
+
+- O desenho do percurso no mapa liga os pontos de quem anda de ônibus ou carro (até 130 km/h, ajustável em Sistema › Cobertura: "Velocidade máxima no desenho do mapa"). Antes, pontos acima de 60 km/h eram tratados como erro de sinal e o trecho virava pedacinhos.
+- A cobertura continua estrita: deslocamento de veículo não conta como rua panfletada.
+- O acesso do divulgador sem login vale até 24 horas depois do vencimento do código, para o app Android enviar os pontos guardados sem internet.
