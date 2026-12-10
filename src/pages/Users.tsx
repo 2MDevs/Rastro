@@ -47,11 +47,12 @@ export default function Users() {
                 <Td className="text-xs text-ink-3">{u.role === 'PROMOTER' ? '—' : u.lastLoginAt ? relative(u.lastLoginAt) : 'Nunca entrou'}</Td>
                 <Td className="text-right whitespace-nowrap">
 
+                  {/* Ordem: ações do dia a dia primeiro; Bloquear (que derruba a pessoa na hora) por último e em vermelho */}
                   {u.role !== 'PROMOTER' && <Button variant="ghost" icon={<Pencil className="size-4" />} onClick={() => setEditing(u)}>Editar</Button>}
-                  {u.id !== me?.id && (u.status === 'BLOCKED'
-                    ? <Button variant="ghost" icon={<Unlock className="size-4" />} onClick={() => block(u, false)}>Liberar</Button>
-                    : <Button variant="ghost" icon={<Lock className="size-4" />} onClick={() => block(u, true)}>Bloquear</Button>)}
                   {u.status === 'ACTIVE' && u.role !== 'PROMOTER' && <Button variant="ghost" icon={<Send className="size-4" />} onClick={() => sendAccess(u)}>{u.hasPassword ? 'Redefinir senha' : 'Reenviar acesso'}</Button>}
+                  {u.id !== me?.id && (u.status === 'BLOCKED'
+                    ? <Button variant="ghost" className="text-ok" icon={<Unlock className="size-4" />} onClick={() => block(u, false)}>Liberar</Button>
+                    : <Button variant="ghost" className="!text-danger/90 hover:!bg-danger/10" icon={<Lock className="size-4" />} onClick={() => block(u, true)}>Bloquear</Button>)}
                 </Td>
               </tr>
             ))}

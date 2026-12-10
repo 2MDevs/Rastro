@@ -155,3 +155,12 @@ As notas de cada atualização aparecem dentro do sistema (Sistema › Artefatos
 - Campanha: "Cancelar campanha" (definitivo) ficou por último e discreto, longe de Pausar e Concluir. Sem ruas planejadas, a cobertura diz isso e explica como medir.
 - Percurso de quem ficou parado: aviso explicando que o celular ficou no mesmo lugar e por que não há linha no mapa.
 - Painel da loja: "1 percurso", cobertura "Não medida" no lugar de "Sem cálculo", e histórico de códigos com frase completa.
+
+**Botões e toques**
+- Em tela de toque, botões, campos e ícones têm no mínimo 44 px (tamanho recomendado para o dedo); no computador o visual não muda. Fechar aba e Nova aba, que tinham 24–28 px, entram na regra.
+- Foco do teclado visível (contorno amarelo) em tudo que é clicável, e o botão "afunda" de leve ao tocar.
+- Filtros de Percursos, Relatórios e Painel no celular: o período fica numa linha só dele (antes as datas e os botões 7/30/90 dias ficavam espremidos ao lado das listas).
+- Usuários: Editar e Redefinir senha primeiro; Bloquear por último e em vermelho; Liberar em verde.
+- "Tentar de novo" das mensagens de erro virou um botão de verdade (era um link pequeno).
+- Código do divulgador: "Começar percurso" fica sempre ativo e, ao tocar, diz no campo o que falta (antes ficava apagado sem explicar).
+- Tela bloqueada: botão para ver o que digitou (evita gastar tentativas), "Esqueci a senha/PIN" que já abre a recuperação com o e-mail preenchido e "Sair" com área de toque maior.

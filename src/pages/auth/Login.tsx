@@ -53,8 +53,12 @@ export default function Login() {
   // O passo do código fica guardado nesta aba: no celular, a pessoa sai para o e-mail ver o código e,
   // se a tela recarregar ao voltar, continua no mesmo código (antes pedia login de novo e o código mudava).
   const saved = readPending();
-  const [step, setStep] = useState<'login' | 'code' | 'forgot'>(saved ? 'code' : 'login');
-  const [email, setEmail] = useState(saved?.email ?? '');
+  // Veio de "Esqueci a senha" na tela bloqueada: já abre a recuperação com o e-mail preenchido
+  const [forgotFrom] = useState(() => {
+    try { const v = sessionStorage.getItem('rastro-login-esqueci'); sessionStorage.removeItem('rastro-login-esqueci'); return v; } catch { return null; }
+  });
+  const [step, setStep] = useState<'login' | 'code' | 'forgot'>(saved ? 'code' : forgotFrom ? 'forgot' : 'login');
+  const [email, setEmail] = useState(saved?.email ?? (forgotFrom && forgotFrom.includes('@') ? forgotFrom : ''));
   const [password, setPassword] = useState('');
   const [show, setShow] = useState(false);
   // Mapa do fundo: tela de carregamento até ele aparecer; se não carregar (sem WebGL ou sem rede), entra a ilustração

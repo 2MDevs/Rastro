@@ -157,3 +157,21 @@ body {
 .rs-map-far .rs-store-name { display: none; }
 .rs-map-far .rs-store-marker:hover .rs-store-name,
 .rs-map-far .rs-store-marker:focus-visible .rs-store-name { display: block; }
+
+/* ===================== Botões e toques (UX) =====================
+   - Dedo precisa de alvo de pelo menos 44 px (Apple) / 48 dp (Google): em tela de toque, botões, campos
+     e ícones crescem até esse mínimo, sem mudar o visual no computador com mouse.
+   - Teclado: foco visível em amarelo em tudo que é clicável (antes não dava para ver onde estava o foco).
+   - Toque: o botão "afunda" de leve ao apertar, para a pessoa saber que o toque pegou. */
+@media (pointer: coarse) {
+  .rs-tap { min-height: 44px; }
+  .rs-tap-icon { min-width: 44px; min-height: 44px; }
+}
+.rs-tap:active:not(:disabled) { transform: scale(0.98); }
+:where(button, a, [role="button"], input, select, textarea, summary):focus-visible {
+  outline: 2px solid #F6D35C;
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rs-tap:active:not(:disabled) { transform: none; }
+}

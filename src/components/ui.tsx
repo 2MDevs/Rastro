@@ -13,7 +13,7 @@ export function Button({ variant = 'secondary', loading, className, children, ic
       {...rest}
       disabled={rest.disabled || loading}
       className={cx(
-        'inline-flex items-center justify-center gap-2 rounded-xl px-4 h-10 text-sm font-medium transition-colors whitespace-nowrap',
+        'rs-tap inline-flex items-center justify-center gap-2 rounded-xl px-4 h-10 text-sm font-medium transition-[color,background-color,border-color,transform] whitespace-nowrap',
         'disabled:opacity-50 disabled:cursor-not-allowed',
         variant === 'primary' && 'bg-amarelo text-grafite hover:bg-amarelo-forte',
         variant === 'secondary' && 'bg-panel-2 text-ink border border-line hover:border-ink-3',
@@ -31,7 +31,7 @@ export function Button({ variant = 'secondary', loading, className, children, ic
 export function IconButton({ label, className, children, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { label: string }) {
   return (
     <button {...rest} aria-label={label} title={label}
-      className={cx('inline-flex items-center justify-center size-9 rounded-lg text-ink-2 hover:text-ink hover:bg-panel-2 transition-colors disabled:opacity-40', className)}>
+      className={cx('rs-tap rs-tap-icon inline-flex items-center justify-center size-9 rounded-lg text-ink-2 hover:text-ink hover:bg-panel-2 transition-colors disabled:opacity-40', className)}>
       {children}
     </button>
   );
@@ -48,7 +48,7 @@ export function Field({ label, hint, error, children, className }: { label: stri
   );
 }
 
-const inputCls = 'w-full h-10 rounded-xl bg-panel-2 border border-line px-3 text-sm text-ink placeholder:text-ink-3 focus:border-amarelo focus:outline-none transition-colors disabled:opacity-60';
+const inputCls = 'rs-tap w-full h-10 rounded-xl bg-panel-2 border border-line px-3 text-sm text-ink placeholder:text-ink-3 focus:border-amarelo focus:outline-none transition-colors disabled:opacity-60';
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(({ className, ...rest }, ref) => (
   <input ref={ref} {...rest} className={cx(inputCls, className)} />
 ));
@@ -131,7 +131,7 @@ export function ErrorBox({ children, onRetry }: { children: ReactNode; onRetry?:
     <div className="flex items-start gap-3 rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger" role="alert">
       <AlertTriangle className="size-4 mt-0.5 shrink-0" />
       <div className="flex-1">{children}</div>
-      {onRetry && <button className="underline shrink-0" onClick={onRetry}>Tentar de novo</button>}
+      {onRetry && <button className="rs-tap shrink-0 -my-1.5 px-3 rounded-lg font-medium underline underline-offset-4 hover:bg-danger/10" onClick={onRetry}>Tentar de novo</button>}
     </div>
   );
 }
@@ -234,7 +234,7 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
         <h1 className="text-lg sm:text-xl font-semibold text-ink">{title}</h1>
         {subtitle && <p className="text-xs sm:text-sm text-ink-3 mt-0.5">{subtitle}</p>}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto [&>*]:flex-1 sm:[&>*]:flex-none [&_button]:w-full sm:[&_button]:w-auto">{actions}</div>}
+      {actions && <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto [&>*]:flex-1 [&>*]:min-w-[9rem] sm:[&>*]:flex-none sm:[&>*]:min-w-0 [&_button]:w-full sm:[&_button]:w-auto">{actions}</div>}
     </div>
   );
 }

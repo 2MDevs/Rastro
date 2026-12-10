@@ -40,7 +40,8 @@ export const defaultPeriod = (): Period => ({ from: daysAgo(29), to: today() });
 export function PeriodFilter({ value, onChange }: { value: Period; onChange: (p: Period) => void }) {
   const preset = (d: number) => onChange({ from: daysAgo(d - 1), to: today() });
   return (
-    <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 w-full sm:w-auto sm:flex sm:flex-wrap">
+    // basis-full: no celular o período ocupa uma linha só dele (antes ficava espremido ao lado dos filtros)
+    <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 w-full basis-full sm:basis-auto sm:w-auto sm:flex sm:flex-wrap">
       <Input type="date" value={value.from} max={value.to || undefined} onChange={(e) => onChange({ ...value, from: e.target.value })} className="sm:w-auto min-w-0" aria-label="Data inicial" />
       <span className="text-ink-3 text-sm">até</span>
       <Input type="date" value={value.to} min={value.from || undefined} onChange={(e) => onChange({ ...value, to: e.target.value })} className="sm:w-auto min-w-0" aria-label="Data final" />

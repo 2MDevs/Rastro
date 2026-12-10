@@ -224,11 +224,11 @@ export function Desk({ items, admin, account, scope, tray, children }: {
                     <span className="shrink-0 [&>svg]:size-4">{info.icon}</span>
                     <span className="truncate flex-1">{info.label}</span>
                     <button type="button" aria-label="Fechar aba" onClick={(e) => { e.stopPropagation(); closeTab(t.id); }}
-                      className="shrink-0 size-6 rounded-md flex items-center justify-center hover:bg-panel-2"><X className="size-3.5" /></button>
+                      className="rs-tap-icon shrink-0 size-6 rounded-md flex items-center justify-center hover:bg-panel-2"><X className="size-3.5" /></button>
                   </div>
                 );
               })}
-              <button type="button" aria-label="Nova aba" onClick={newTab} className="mb-1 shrink-0 size-7 rounded-md flex items-center justify-center text-ink-2 hover:bg-panel"><Plus className="size-4" /></button>
+              <button type="button" aria-label="Nova aba" onClick={newTab} className="rs-tap-icon mb-1 shrink-0 size-7 rounded-md flex items-center justify-center text-ink-2 hover:bg-panel"><Plus className="size-4" /></button>
             </div>
             <div className="flex self-start -mt-2 shrink-0">
               {/* Janela destacada: o próprio navegador já tem o botão de voltar para a aba */}
