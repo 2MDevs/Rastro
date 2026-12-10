@@ -146,7 +146,9 @@ body {
 .grid > * { min-width: 0; }
 
 /* Mapa da Matriz: os créditos do mapa sobem para não ficarem embaixo do botão "Cadastrar loja" */
-.rs-matriz-map .maplibregl-ctrl-bottom-right { bottom: calc(4.25rem + env(safe-area-inset-bottom)); }
+.rs-matriz-map .maplibregl-ctrl-bottom-right { bottom: calc(4.25rem + var(--rs-bar, 0px) + env(safe-area-inset-bottom)); }
+/* Celular: a barra de atalhos flutua por cima do mapa; botões do mapa sobem para não ficar atrás dela */
+.rs-mobile-map { --rs-bar: 5.25rem; }
 
 /* Tabela em cartões no celular: célula sem informação ("—") não ocupa uma linha inteira do cartão */
 @media (max-width: 767px) {

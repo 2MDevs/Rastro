@@ -68,7 +68,7 @@ export function MobileShell({ items, admin, account, scope, tray, children }: {
   const detail = isDetail(path);
 
   return (
-    <div className="h-full flex flex-col bg-bg">
+    <div className="relative h-full flex flex-col bg-bg">
       {/* Barra de cima: voltar · título · avisos · menu da conta */}
       <header className="pt-safe shrink-0 border-b border-line bg-panel no-print">
         <div className="h-14 flex items-center gap-1 px-2">
@@ -94,14 +94,15 @@ export function MobileShell({ items, admin, account, scope, tray, children }: {
       {/* Tela */}
       <main className={cx('relative flex-1 min-h-0', onMap || path === '/mapa' ? 'overflow-hidden' : 'overflow-y-auto scroll-thin')}>
         {onMap ? <Suspense fallback={<Spinner />}><div className="absolute inset-0 rs-mobile-map"><FranchisorMap /></div></Suspense>
-          : path === '/mapa' ? children
-          : <div className="p-3 pb-8">{children}</div>}
+          : path === '/mapa' ? <div className="absolute inset-x-0 top-0 bottom-[calc(5.4rem+env(safe-area-inset-bottom))]">{children}</div>
+          : <div className="p-3 pb-[calc(6.5rem+env(safe-area-inset-bottom))]">{children}</div>}
       </main>
 
       {/* Atalhos de baixo (estilo barra flutuante): 4 telas principais + botão redondo que abre todas as telas */}
-      <nav className={cx('relative shrink-0 px-3 pt-2 pb-[calc(0.6rem+env(safe-area-inset-bottom))] no-print', sheet === 'more' && 'z-[60]')} aria-label="Atalhos">
+      {/* Sem faixa de fundo: a barra flutua por cima da tela (o conteúdo rola por baixo dela) */}
+      <nav className={cx('absolute inset-x-0 bottom-0 px-3 pb-[calc(0.6rem+env(safe-area-inset-bottom))] pointer-events-none no-print', sheet === 'more' ? 'z-[60]' : 'z-30')} aria-label="Atalhos">
         <div className="flex items-center gap-2.5">
-          <div className="flex-1 min-w-0 flex items-center justify-around rounded-full bg-panel border border-line shadow-[0_8px_24px_rgba(0,0,0,.18)] p-1.5">
+          <div className="pointer-events-auto flex-1 min-w-0 flex items-center justify-around rounded-full bg-panel/85 backdrop-blur-xl border border-line shadow-[0_8px_28px_rgba(0,0,0,.28)] p-1.5">
             {tabs.map((t) => {
               const on = (path === t.to || (t.to !== '/' && path.startsWith(t.to + '/'))) && sheet !== 'more';
               return (
@@ -116,7 +117,7 @@ export function MobileShell({ items, admin, account, scope, tray, children }: {
           </div>
           <button type="button" onClick={() => setSheet(sheet === 'more' ? null : 'more')} aria-expanded={sheet === 'more'}
             aria-label={sheet === 'more' ? 'Fechar menu' : 'Todas as telas'} title={sheet === 'more' ? 'Fechar' : 'Todas as telas'}
-            className="size-[3.75rem] shrink-0 rounded-full bg-panel border border-line shadow-[0_8px_24px_rgba(0,0,0,.18)] flex items-center justify-center text-ink active:scale-95 transition-transform">
+            className="pointer-events-auto size-[3.75rem] shrink-0 rounded-full bg-panel/85 backdrop-blur-xl border border-line shadow-[0_8px_28px_rgba(0,0,0,.28)] flex items-center justify-center text-ink active:scale-95 transition-transform">
             <Plus className={cx('size-6 transition-transform duration-300', sheet === 'more' && 'rotate-45')} />
           </button>
         </div>
