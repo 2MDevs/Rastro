@@ -194,6 +194,12 @@ export interface TrackParams {
   /** Trechos sem sinal até esta distância/tempo viram "trecho estimado" (0 = não estima) */
   bridgeMaxMeters?: number;
   bridgeMaxSeconds?: number;
+  /**
+   * Parado no lugar: o GPS "dança" em volta da pessoa (principalmente dentro de lojas e prédios) e desenhava
+   * um rabisco. Movimentos menores que este raio (ou que a precisão do ponto) não viram linha, e um ponto só
+   * vale como movimento quando o seguinte também confirma o deslocamento. 0 = desligado.
+   */
+  stillRadiusM?: number;
 }
 
 /** Intervalo sem sinal de GPS entre dois trechos registrados (ligado no mapa como trecho estimado) */
@@ -227,8 +233,14 @@ export function buildTrack(points: TrackPoint[], p: TrackParams): TrackResult {
   let lastT = 0;
   let skipped = 0;
   const maxSpeed = p.maxSpeedKmh / 3.6;
+  const still = p.stillRadiusM ?? 0;
+  // parado: centro de onde a pessoa está e pontos que ainda precisam confirmar que ela andou
+  let anchor: { c: LngLat; n: number } | null = null;
+  const moving: { at: LngLat; t: number }[] = [];
 
   const close = () => {
+    // pontos que não chegaram a confirmar movimento ficam de fora (eram o GPS tremendo)
+    moving.length = 0; anchor = null;
     if (current.length >= 2) {
       res.segments.push(current);
       res.times.push(curT);
@@ -272,6 +284,38 @@ export function buildTrack(points: TrackPoint[], p: TrackParams): TrackResult {
     }
     skipped = 0;
     if (dist < 0.5) { lastT = t; res.validPoints++; continue; } // parado: não duplica vértice
+    if (still > 0) {
+      // GPS dançando em volta de quem está parado: os pontos perto do "centro" de onde a pessoa está não
+      // viram linha. Só conta como andar quando 3 pontos seguidos saem do raio e vão se afastando.
+      res.validPoints++; lastT = t;
+      const radius = Math.max(still, 1.5 * (pt.accuracy_m ?? 0));
+      if (!anchor) anchor = { c: prev, n: 1 };
+      const fromAnchor = haversine(anchor.c, here);
+      if (fromAnchor < radius) {
+        // ainda parado: o centro acompanha a média dos pontos e os candidatos a movimento caem
+        anchor = { c: [anchor.c[0] + (here[0] - anchor.c[0]) / (anchor.n + 1), anchor.c[1] + (here[1] - anchor.c[1]) / (anchor.n + 1)], n: Math.min(anchor.n + 1, 30) };
+        moving.length = 0;
+        continue;
+      }
+      const lastD = moving.length ? haversine(anchor.c, moving[moving.length - 1].at) : 0;
+      if (moving.length && fromAnchor < lastD * 0.85) { moving.length = 0; } // voltou para perto: era pulo
+      moving.push({ at: here, t });
+      if (moving.length < 3) continue;
+      // os 3 pontos precisam ir para o mesmo lado (o GPS dançando espalha para todos os lados)
+      let sx = 0, sy = 0;
+      for (const mv of moving) {
+        const dx = (mv.at[0] - anchor.c[0]) * Math.cos((anchor.c[1] * Math.PI) / 180), dy = mv.at[1] - anchor.c[1];
+        const len = Math.hypot(dx, dy) || 1;
+        sx += dx / len; sy += dy / len;
+      }
+      const coherent = Math.hypot(sx, sy) / moving.length >= 0.85;
+      if (!coherent || fromAnchor < radius * 1.3) { moving.shift(); continue; }
+      // andou de verdade: entra o ponto confirmado (os intermediários só tremem a linha) e o centro passa a ser ele
+      current.push(here); curT.push(t);
+      moving.length = 0;
+      anchor = { c: here, n: 1 };
+      continue;
+    }
     current.push(here); curT.push(t); lastT = t; res.validPoints++;
   }
   close();

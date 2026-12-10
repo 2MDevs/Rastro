@@ -108,7 +108,7 @@ export function FieldCodesCard({ storeId }: { storeId: string }) {
         ) : <div className="text-xs text-ink-3">Ninguém em percurso.</div>}
         {recent.length > 0 && (
           <div className="mt-3 text-xs text-ink-3 space-y-1">
-            {recent.map((p: any) => <div key={p.id}>{p.promoterName}: {p.endReason ?? 'finalizado'} ({relative(p.endedAt)})</div>)}
+            {recent.map((p: any) => <div key={p.id}>{p.promoterName} · percurso encerrado {relative(p.endedAt)} — {String(p.endReason ?? 'finalizado').replace(/^O código da loja venceu$/, 'o código venceu').replace(/^./, (c: string) => c.toLowerCase())}</div>)}
           </div>
         )}
       </div>

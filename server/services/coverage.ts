@@ -13,6 +13,7 @@ export async function trackParams(): Promise<TrackParams> {
     maxSpeedKmh: await getInt('TRACK_MAX_SPEED_KMH'),
     bridgeMaxMeters: await getInt('TRACK_BRIDGE_MAX_METERS'),
     bridgeMaxSeconds: (await getInt('TRACK_BRIDGE_MAX_MINUTES')) * 60,
+    stillRadiusM: await getInt('TRACK_STILL_RADIUS_M'),
   };
 }
 

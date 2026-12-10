@@ -42,8 +42,14 @@ function CodeForm({ platform, onDone, endedReason }: { platform: 'ANDROID_APP' |
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [tried, setTried] = useState(false);
+  const nameErr = name.trim().length < 2 ? 'Digite seu nome (pelo menos 2 letras).' : null;
+  const codeErr = code.length !== 6 ? `O código tem 6 números (faltam ${6 - code.length}).` : null;
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    // Botão sempre ativo: ao tocar, mostra no próprio campo o que falta (antes ficava apagado sem dizer por quê)
+    setTried(true);
+    if (nameErr || codeErr) return;
     setBusy(true); setError(null);
     try {
       const app = nativeInfo();
@@ -60,11 +66,11 @@ function CodeForm({ platform, onDone, endedReason }: { platform: 'ANDROID_APP' |
     <form onSubmit={submit} className="space-y-4">
       {endedReason && <Notice tone="warn" icon={<AlertTriangle className="size-4" />}>{endedReason}. Para continuar, peça um código novo para a loja.</Notice>}
       {error && <ErrorBox>{error}</ErrorBox>}
-      <Field label="Seu nome"><Input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" placeholder="Nome e sobrenome" maxLength={60} /></Field>
-      <Field label="Código da loja" hint="6 números. A loja passa o código do dia.">
+      <Field label="Seu nome" error={tried ? nameErr : null}><Input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" placeholder="Nome e sobrenome" maxLength={60} /></Field>
+      <Field label="Código da loja" hint="6 números. A loja passa o código do dia." error={tried ? codeErr : null}>
         <Input value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" placeholder="000000" className="text-center text-2xl tracking-[0.4em] tabular" />
       </Field>
-      <Button type="submit" variant="primary" className="w-full h-12" icon={<Play className="size-5" />} loading={busy} disabled={name.trim().length < 2 || code.length !== 6}>Começar percurso</Button>
+      <Button type="submit" variant="primary" className="w-full h-12" icon={<Play className="size-5" />} loading={busy}>Começar percurso</Button>
       <p className="text-xs text-ink-3 flex gap-2"><ShieldCheck className="size-4 shrink-0 text-ok" />A localização só é registrada durante o percurso e para quando você finaliza ou o código vence.</p>
     </form>
   );
@@ -163,7 +169,9 @@ export function FieldAppPage() {
             <h1 className="text-lg font-semibold text-ink">Começar percurso</h1>
             <p className="text-sm text-ink-3 mt-1">Digite seu nome e o código que a loja passou.</p>
           </div>
-          {!native && <Notice tone="warn" icon={<Smartphone className="size-4" />}>Esta tela é do app Android do RASTRO. No iPhone, abra o link que a loja enviou.</Notice>}
+          {!native && (/Android/i.test(navigator.userAgent)
+            ? <Notice tone="warn" icon={<Smartphone className="size-4" />}>Pelo navegador o GPS para quando a tela apaga. <a href="/app" className="font-semibold underline">Baixe o app do RASTRO</a> e digite o código por lá.</Notice>
+            : <Notice tone="warn" icon={<Smartphone className="size-4" />}>Esta tela é do app Android do RASTRO. No iPhone, abra o link que a loja enviou.</Notice>)}
           <CodeForm platform="ANDROID_APP" endedReason={pass?.endReason} onDone={(r) => { setPass(r.pass); if (native) startNative(r.pass); }} />
         </div>
       )}

@@ -59,3 +59,8 @@ export function daysAgo(n: number) {
   d.setDate(d.getDate() - n);
   return d.toISOString().slice(0, 10);
 }
+
+/** "1 campanha ativa", "3 campanhas ativas" (sem o "(s)" que confunde) */
+export function plural(n: number, singular: string, pluralForm: string) {
+  return `${num(n)} ${n === 1 ? singular : pluralForm}`;
+}

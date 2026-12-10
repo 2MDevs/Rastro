@@ -112,7 +112,7 @@ export default function FranchisorMap() {
   };
 
   return (
-    <div className="relative h-full">
+    <div className="relative h-full rs-matriz-map">
       <MapView className="absolute inset-0" stores={mapStores} live={liveFeatures} areas={areaFeatures} liveLabels
         routes={(routes.data as any)?.features ?? []} streets={(streets.data as any)?.features ?? []}
         visible={{ stores: filter.stores || !!view, areas: filter.areas || !!view, streets: filter.streets, routes: filter.routes, live: filter.live, pois: false }}
@@ -131,7 +131,7 @@ export default function FranchisorMap() {
       )}
 
       {/* Botões do mapa (abaixo do zoom) */}
-      <div className="absolute right-3 top-[calc(4.5rem+env(safe-area-inset-top))] max-sm:top-[calc(9rem+env(safe-area-inset-top))] z-10 flex flex-col items-end gap-2 pointer-events-none">
+      <div className="absolute right-3 top-[calc(4.5rem+env(safe-area-inset-top))] max-sm:top-[5rem] z-10 flex flex-col items-end gap-2 pointer-events-none">
         {/* Filtragem do mapa: só o ícone; o nome abre ao passar o mouse. Ponto amarelo = filtro ligado */}
         <button type="button" onClick={() => navigate('/filtragem')} title="Filtragem do mapa" aria-label="Filtragem do mapa" className={cx(toolBtn, 'relative')}>
           <ListFilter className="size-4 shrink-0" /><Reveal>Filtragem</Reveal>
@@ -177,7 +177,7 @@ export default function FranchisorMap() {
             {!!live.data?.length && <span className="absolute inline-flex size-full rounded-full bg-[#2563EB] opacity-60 animate-ping" />}
             <span className="relative inline-flex size-2.5 rounded-full bg-[#2563EB]" />
           </span>
-          <Radio className="size-4 hidden sm:block" /><span className="hidden sm:inline">Em campo ·</span> {num(live.data?.length ?? 0)}
+          <Radio className="size-4 hidden sm:block" /><span>Em campo ·</span> {num(live.data?.length ?? 0)}
           {liveOpen ? <ChevronDown className="size-4" /> : <ChevronUp className="size-4" />}
         </button>
       </div>

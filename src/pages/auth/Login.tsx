@@ -53,8 +53,12 @@ export default function Login() {
   // O passo do código fica guardado nesta aba: no celular, a pessoa sai para o e-mail ver o código e,
   // se a tela recarregar ao voltar, continua no mesmo código (antes pedia login de novo e o código mudava).
   const saved = readPending();
-  const [step, setStep] = useState<'login' | 'code' | 'forgot'>(saved ? 'code' : 'login');
-  const [email, setEmail] = useState(saved?.email ?? '');
+  // Veio de "Esqueci a senha" na tela bloqueada: já abre a recuperação com o e-mail preenchido
+  const [forgotFrom] = useState(() => {
+    try { const v = sessionStorage.getItem('rastro-login-esqueci'); sessionStorage.removeItem('rastro-login-esqueci'); return v; } catch { return null; }
+  });
+  const [step, setStep] = useState<'login' | 'code' | 'forgot'>(saved ? 'code' : forgotFrom ? 'forgot' : 'login');
+  const [email, setEmail] = useState(saved?.email ?? (forgotFrom && forgotFrom.includes('@') ? forgotFrom : ''));
   const [password, setPassword] = useState('');
   const [show, setShow] = useState(false);
   // Mapa do fundo: tela de carregamento até ele aparecer; se não carregar (sem WebGL ou sem rede), entra a ilustração
@@ -160,16 +164,12 @@ export default function Login() {
       <Suspense fallback={null}>
         <LoginMap onReady={() => setMapState((s) => (s === 'loading' ? 'ready' : s))} onFail={() => setMapState('failed')} />
       </Suspense>
-      {/* Tela de carregamento: cobre tudo até o mapa aparecer, e some com um esmaecer */}
+      {/* Enquanto o mapa do fundo carrega, só o fundo fica escuro: o formulário já aparece e dá para entrar
+          na hora (antes a tela de carregamento cobria tudo e o login esperava até 10 segundos pelo mapa) */}
       <div
-        role="status"
-        aria-live="polite"
-        className={`absolute inset-0 z-50 flex flex-col items-center justify-center gap-6 bg-[#0B0B0A] transition-opacity duration-500 ${mapState === 'loading' ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
-      >
-        <Logo height={52} tagline className="text-white motion-safe:animate-pulse" />
-        <span className="h-7 w-7 rounded-full border-[3px] border-[#2E2D29] border-t-[#F6D35C] motion-safe:animate-spin" aria-hidden="true" />
-        <span className="text-sm text-[#8C8A82]">Carregando o mapa…</span>
-      </div>
+        aria-hidden="true"
+        className={`pointer-events-none absolute inset-0 bg-[#0B0B0A] transition-opacity duration-700 ${mapState === 'loading' ? 'opacity-100' : 'opacity-0'}`}
+      />
       {/* No celular, escurece embaixo para o cartão; no computador o cartão fica sobre o mar, sem véu */}
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-2/3 lg:hidden bg-[linear-gradient(180deg,rgba(11,11,10,0)_0%,rgba(11,11,10,.75)_70%,#0B0B0A_100%)]" aria-hidden="true" />
 

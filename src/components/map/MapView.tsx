@@ -205,6 +205,11 @@ export function MapView(props: MapViewProps) {
       refreshExpiredTiles: false,
     });
     let saveTimer: number | undefined;
+    // Rede inteira na tela (zoom de estado): nomes das lojas se sobrepunham e viravam um borrão;
+    // longe, só os pinos aparecem (o nome vem ao passar o mouse ou ao aproximar)
+    const far = () => m.getContainer().classList.toggle('rs-map-far', m.getZoom() < 10.5);
+    m.on('zoom', far);
+    m.once('load', far);
     m.on('moveend', () => {
       clearTimeout(saveTimer);
       saveTimer = window.setTimeout(() => {
@@ -402,7 +407,7 @@ export function MapView(props: MapViewProps) {
               <Symbol size={22} />
               {!!s.live && <span className="absolute -top-1.5 -right-2 min-w-5 h-5 px-1 rounded-full bg-[#2563EB] text-white text-[10px] font-bold flex items-center justify-center border-2 border-white" title={`${s.live} em campo agora`}>{s.live}</span>}
             </div>
-            <div className="mt-1 rounded-md bg-grafite/90 px-1.5 py-0.5 text-[10px] font-semibold text-white whitespace-nowrap">{s.name}</div>
+            <div className="rs-store-name mt-1 rounded-md bg-grafite/90 px-1.5 py-0.5 text-[10px] font-semibold text-white whitespace-nowrap">{s.name}</div>
           </div>
         );
       }

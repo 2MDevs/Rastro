@@ -7,7 +7,7 @@ import { ApiError, del, get, post, qs } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useLoad } from '../lib/useLoad';
 import { useRealtime } from '../lib/events';
-import { dateTime, distance, duration, pct, relative } from '../lib/format';
+import { dateTime, distance, duration, pct, plural, relative } from '../lib/format';
 import type { Area, SessionInfo, Store } from '../lib/types';
 import { MapView, MapFeature, MAP_COLORS } from '../components/map/MapView';
 import { PassScale } from '../components/map/LayerPanel';
@@ -126,8 +126,8 @@ export default function StorePanel() {
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5 p-4 sm:p-5">
               <Stat icon={<Megaphone className="size-4" />} label="Campanhas ativas" value={s.activeCampaigns} />
               <Stat icon={<Radio className="size-4" />} label="Em campo agora" value={s.liveSessions} />
-              <Stat icon={<RouteIcon className="size-4" />} label="Percorrido (30 dias)" value={d ? distance(d.distanceM) : '—'} hint={d ? `${d.sessions} percurso(s)` : undefined} />
-              <Stat icon={<Target className="size-4" />} label="Cobertura estimada" value={d?.coveragePercent === null || d?.coveragePercent === undefined ? 'Sem cálculo' : pct(d.coveragePercent)}
+              <Stat icon={<RouteIcon className="size-4" />} label="Percorrido (30 dias)" value={d ? distance(d.distanceM) : '—'} hint={d ? plural(d.sessions, 'percurso', 'percursos') : undefined} />
+              <Stat icon={<Target className="size-4" />} label="Cobertura estimada" value={d?.coveragePercent === null || d?.coveragePercent === undefined ? 'Não medida' : pct(d.coveragePercent)}
                 hint={d ? <span className="inline-flex items-center gap-1"><Clock className="size-3" /> {duration(d.fieldSeconds)} em campo</span> : undefined} />
             </div>
           </Card>

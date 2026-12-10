@@ -128,3 +128,46 @@ As notas de cada atualização aparecem dentro do sistema (Sistema › Artefatos
 - O quadro do Painel da loja mostra quem está em percurso agora, com botão para finalizar, e permite cancelar um código.
 - Cada nome digitado vira um divulgador da loja (sem e-mail e sem senha); o mesmo nome na mesma loja é a mesma pessoa nos relatórios.
 
+
+## Revisão de experiência (UX)
+
+**Percurso de quem fica parado**
+- Parado no lugar (principalmente dentro de lojas e prédios), o GPS "dança" em volta da pessoa e o mapa desenhava um rabisco amarelo e vermelho, somando distância e passagens que não existiram. Agora movimentos menores que 15 m (ou que 1,5× a precisão do GPS naquele ponto) não viram linha, e só conta como andar quando 3 pontos seguidos se afastam para o mesmo lado.
+- Vale também para percursos antigos (o desenho é recalculado ao abrir). Em simulação: 30 minutos parado com o GPS espalhando ~20 m caíram de cerca de 15 km de rabisco para 0 m; andando, a distância continua a real (±10%).
+- Configurável em Integração: "Ignorar movimentos menores que (metros)". 0 desliga.
+
+**Celular**
+- Painel da loja (e outras telas com colunas) não fica mais cortado à direita no celular: o conteúdo passava da largura da tela.
+- A janela das telas guarda o tamanho; se a tela do aparelho mudar (girar o celular, sair da tela cheia, outro monitor), ela volta a caber na tela em vez de ficar minúscula ou maior que a tela.
+- Barra de números do topo mostra o nome de cada número também no celular, e o botão "Em campo" diz o que conta.
+- Os créditos do mapa não ficam mais embaixo do botão amarelo "Cadastrar loja".
+- Página do código do divulgador aberta no navegador do Android agora manda baixar o app (antes falava de iPhone).
+
+**Login**
+- O formulário aparece na hora; o mapa do fundo carrega por trás (antes a tela "Carregando o mapa…" escondia o login por até 10 segundos).
+
+**Mapa da Matriz**
+- Com a rede inteira na tela, os nomes das lojas se amontoavam; longe, aparecem só os pinos (o nome aparece ao passar o mouse e volta ao aproximar).
+- Indicador "Km percorridos" virou "Percorrido" (o valor vem em m ou km). "Panfletos entregues", que ainda não é registrado, saiu do padrão da barra e foi trocado por "Em campo agora" (quem já escolheu os indicadores mantém a escolha).
+
+**Unidades, campanhas e percursos**
+- Unidades: busca por nome, código ou endereço (com mais de 6 lojas) e textos sem "(s)": "1 campanha ativa", "3 territórios".
+- Campanha: "Cancelar campanha" (definitivo) ficou por último e discreto, longe de Pausar e Concluir. Sem ruas planejadas, a cobertura diz isso e explica como medir.
+- Percurso de quem ficou parado: aviso explicando que o celular ficou no mesmo lugar e por que não há linha no mapa.
+- Painel da loja: "1 percurso", cobertura "Não medida" no lugar de "Sem cálculo", e histórico de códigos com frase completa.
+
+**Botões e toques**
+- Em tela de toque, botões, campos e ícones têm no mínimo 44 px (tamanho recomendado para o dedo); no computador o visual não muda. Fechar aba e Nova aba, que tinham 24–28 px, entram na regra.
+- Foco do teclado visível (contorno amarelo) em tudo que é clicável, e o botão "afunda" de leve ao tocar.
+- Filtros de Percursos, Relatórios e Painel no celular: o período fica numa linha só dele (antes as datas e os botões 7/30/90 dias ficavam espremidos ao lado das listas).
+- Usuários: Editar e Redefinir senha primeiro; Bloquear por último e em vermelho; Liberar em verde.
+- "Tentar de novo" das mensagens de erro virou um botão de verdade (era um link pequeno).
+- Código do divulgador: "Começar percurso" fica sempre ativo e, ao tocar, diz no campo o que falta (antes ficava apagado sem explicar).
+- Tela bloqueada: botão para ver o que digitou (evita gastar tentativas), "Esqueci a senha/PIN" que já abre a recuperação com o e-mail preenchido e "Sair" com área de toque maior.
+
+### Celular com cara de aplicativo (Painel Matriz)
+- No celular, a Matriz não usa mais janelas e abas: cada tela ocupa a tela inteira, como um aplicativo.
+- Embaixo ficam os atalhos mais usados (Mapa, Unidades, Campanhas, Relatórios) e o botão **Mais**, com todas as outras telas e a Administração.
+- Em cima ficam o nome da tela, a seta de voltar (nas telas de detalhe), o sino de avisos e o menu **⋮** com a conta: Segurança da conta, tema claro/escuro, voltar ao Painel Matriz (na visão de uma loja) e Sair.
+- O botão **voltar do celular** agora funciona: volta para a tela anterior, fecha o menu aberto e, a partir de qualquer atalho, volta para o mapa antes de sair.
+- No computador nada muda: continua a área de trabalho com janelas e abas.

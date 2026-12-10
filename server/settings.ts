@@ -83,6 +83,10 @@ export const SETTINGS: Record<string, SettingDef> = {
   TRACK_MAX_GAP_METERS: {
     label: 'Distância máxima entre pontos para ligar o trajeto (metros)', group: 'coverage', kind: 'int', default: '150', min: 10, max: 5000,
   },
+  TRACK_STILL_RADIUS_M: {
+    label: 'Ignorar movimentos menores que (metros)', group: 'coverage', kind: 'int', default: '15', min: 0, max: 100,
+    help: 'Quem está parado faz o GPS "dançar" em volta e desenhar um rabisco. Movimentos menores que este raio (ou que a precisão do GPS naquele ponto) não viram linha, e um salto isolado só conta se o ponto seguinte confirmar. 0 desliga.',
+  },
   TRACK_MAX_SPEED_KMH: {
     label: 'Velocidade máxima plausível (km/h)', group: 'coverage', kind: 'int', default: '60', min: 5, max: 200,
     help: 'Saltos acima desta velocidade são tratados como erro de sinal e não ligam o trajeto.',

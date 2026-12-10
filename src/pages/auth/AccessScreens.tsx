@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, Lock, LogOut } from 'lucide-react';
+import { Check, Eye, EyeOff, Lock, LogOut } from 'lucide-react';
 import { ApiError, post } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { Logo, Symbol } from '../../brand/Logo';
@@ -138,6 +138,7 @@ export function LockScreen() {
   const { user, setLocked, logout } = useAuth();
   const [secret, setSecret] = useState('');
   const [busy, setBusy] = useState(false);
+  const [show, setShow] = useState(false);
   const [error, setError] = useState<string | null>(null);
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -159,10 +160,24 @@ export function LockScreen() {
           <p className="text-sm text-ink-3 mt-1">{user?.name}, a tela foi bloqueada por falta de uso. {user?.hasPin ? 'Digite o seu PIN.' : 'Digite a sua senha.'}</p>
         </div>
         {error && <ErrorBox>{error}</ErrorBox>}
-        <Input autoFocus type="password" inputMode={user?.hasPin ? 'numeric' : undefined} autoComplete={user?.hasPin ? 'off' : 'current-password'}
-          value={secret} onChange={(e) => setSecret(e.target.value)} aria-label={user?.hasPin ? 'PIN' : 'Senha'} className="text-center text-lg h-12" />
-        <Button type="submit" variant="primary" className="w-full" loading={busy} disabled={!secret}>Desbloquear</Button>
-        <button type="button" onClick={logout} className="inline-flex items-center gap-1.5 text-sm text-ink-3 hover:text-danger"><LogOut className="size-4" /> Sair</button>
+        <div className="relative">
+          <Input autoFocus type={show ? 'text' : 'password'} inputMode={user?.hasPin ? 'numeric' : undefined} autoComplete={user?.hasPin ? 'off' : 'current-password'}
+            autoCapitalize="none" autoCorrect="off" spellCheck={false}
+            value={secret} onChange={(e) => setSecret(e.target.value)} aria-label={user?.hasPin ? 'PIN' : 'Senha'} className="text-center text-lg h-12 px-12" />
+          {/* Ver o que digitou evita errar e gastar tentativas (são poucas antes de bloquear) */}
+          <button type="button" onClick={() => setShow((v) => !v)} aria-label={show ? 'Esconder' : 'Mostrar'} title={show ? 'Esconder' : 'Mostrar'}
+            className="rs-tap-icon absolute right-1 top-1/2 -translate-y-1/2 size-10 rounded-lg flex items-center justify-center text-ink-3 hover:text-ink">
+            {show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+          </button>
+        </div>
+        <Button type="submit" variant="primary" className="w-full h-12" loading={busy} disabled={!secret}>Desbloquear</Button>
+        <div className="flex items-center justify-center gap-2 text-sm">
+          <button type="button" onClick={() => { try { sessionStorage.setItem('rastro-login-esqueci', user?.email ?? '1'); } catch { /* ok */ } logout(); }} className="rs-tap inline-flex items-center gap-1.5 px-3 rounded-lg text-ink-3 hover:text-ink hover:bg-panel-2">
+            {user?.hasPin ? 'Esqueci o PIN' : 'Esqueci a senha'}
+          </button>
+          <span className="text-line" aria-hidden="true">·</span>
+          <button type="button" onClick={logout} className="rs-tap inline-flex items-center gap-1.5 px-3 rounded-lg text-ink-3 hover:text-danger hover:bg-panel-2"><LogOut className="size-4" /> Sair</button>
+        </div>
       </form>
     </div>
   );
