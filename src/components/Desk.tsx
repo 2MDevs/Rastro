@@ -195,9 +195,8 @@ export function Desk({ items, admin, account, scope, tray, children }: {
               <button type="button" aria-label="Nova aba" onClick={newTab} className="mb-1 shrink-0 size-7 rounded-md flex items-center justify-center text-ink-2 hover:bg-panel"><Plus className="size-4" /></button>
             </div>
             <div className="flex self-start -mt-2 shrink-0">
-              {popped ? (
-                <button type="button" onClick={() => pip?.close()} title="Voltar a janela para dentro do Rastro" className="h-10 px-3 flex items-center gap-2 text-xs text-ink-2 hover:bg-panel"><PictureInPicture2 className="size-4" />Voltar ao navegador</button>
-              ) : (<>
+              {/* Janela destacada: o próprio navegador já tem o botão de voltar para a aba */}
+              {popped ? null : (<>
                 <button type="button" aria-label="Minimizar" onClick={minimize} className="h-10 w-11 flex items-center justify-center text-ink-2 hover:bg-panel"><Minus className="size-4" /></button>
                 {!small && <button type="button" aria-label={st.max ? 'Restaurar' : 'Maximizar'} onClick={toggleMax} className="h-10 w-11 flex items-center justify-center text-ink-2 hover:bg-panel">{st.max ? <Minimize2 className="size-3.5" /> : <Maximize2 className="size-3.5" />}</button>}
                 <button type="button" aria-label="Fechar janela" onClick={close} className="h-10 w-12 flex items-center justify-center text-ink-2 hover:bg-[#E81123] hover:text-white"><X className="size-4" /></button>
