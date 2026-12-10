@@ -207,7 +207,8 @@ export function StoreLinkPage() {
   }
   // Enquanto o Traccar Client não mandou nenhuma posição, a configuração fica aberta na tela
   const needsConfig = !!pass?.active && pass.platform === 'TRACCAR_CLIENT' && !pass.lastPointReceivedAt;
-  const configId = configure ?? (needsConfig ? traccarId : null);
+  // Some assim que chega a primeira posição (inclusive logo depois de digitar o código)
+  const configId = needsConfig ? (configure ?? traccarId ?? null) : null;
   const traccarBox = (id: string, first: boolean) => (
     <div className="rounded-xl border border-line bg-panel-2 p-4 space-y-3 text-sm">
       <div className="font-semibold text-ink">{first ? 'Falta só configurar o Traccar Client' : 'Configuração do Traccar Client'}</div>
