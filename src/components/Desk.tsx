@@ -126,7 +126,7 @@ export function Desk({ items, admin, account, scope, tray, children }: {
   };
 
   const max = st.max || small;
-  const frame = max ? { left: 0, top: 0, width: '100%', height: `calc(100% - ${DOCK_H}px)` } : { left: st.rect.x, top: st.rect.y, width: st.rect.w, height: st.rect.h };
+  const frame = max ? { left: 0, top: 0, width: '100%', height: '100%' } : { left: st.rect.x, top: st.rect.y, width: st.rect.w, height: st.rect.h };
   const fullBleed = active?.path?.startsWith('/mapa');
 
   return (
@@ -174,7 +174,7 @@ export function Desk({ items, admin, account, scope, tray, children }: {
           </div>
           {/* Conteúdo da tela */}
           <div className={cx('relative flex-1 min-h-0 bg-bg', fullBleed ? 'overflow-hidden' : 'overflow-y-auto scroll-thin')}>
-            {active?.path ? (fullBleed ? children : <div className="max-w-7xl mx-auto p-3 sm:p-6 pb-10">{children}</div>)
+            {active?.path ? (fullBleed ? children : <div className={cx('max-w-7xl mx-auto p-3 sm:p-6', max ? 'pb-28' : 'pb-10')}>{children}</div>)
               : <Launcher items={items} admin={admin} account={account} scope={scope} onOpen={openItem} />}
           </div>
           {!max && ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'].map((m) => (
@@ -184,7 +184,7 @@ export function Desk({ items, admin, account, scope, tray, children }: {
       )}
 
       {/* Barra de baixo: botão de menu + janela minimizada */}
-      <div className="absolute left-1/2 -translate-x-1/2 bottom-[calc(1.25rem+env(safe-area-inset-bottom))] z-20 flex items-center gap-1.5 rounded-2xl border border-line bg-panel/80 backdrop-blur-md shadow-xl p-1.5">
+      <div className="absolute left-1/2 -translate-x-1/2 bottom-[calc(1.25rem+env(safe-area-inset-bottom))] z-40 flex items-center gap-1.5 rounded-2xl border border-line bg-panel/80 backdrop-blur-md shadow-xl p-1.5">
         <button type="button" onClick={startClick} aria-label="Menu" aria-expanded={st.open} title="Menu"
           className={cx('size-11 rounded-xl flex items-center justify-center transition-colors', st.open ? 'bg-amarelo text-grafite' : 'text-ink hover:bg-panel-2')}>
           <LayoutGrid className="size-5" />
