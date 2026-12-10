@@ -49,6 +49,30 @@ describe('geo: percurso', () => {
   });
 });
 
+describe('geo: parado no lugar (GPS dançando)', () => {
+  // ruído "gaussiano" determinístico, em metros
+  let seed = 7;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 - 0.5; };
+  const noise = () => { let s = 0; for (let i = 0; i < 6; i++) s += rnd(); return s / Math.sqrt(0.5); };
+  const mLng = 1 / 111320 / Math.cos((22.9 * Math.PI) / 180), mLat = 1 / 110540;
+  const at = (x: number, y: number, acc: number, t: number) => ({
+    lng: base[0] + x * mLng, lat: base[1] + y * mLat, accuracy_m: acc, captured_at: new Date(t0 + t).toISOString(), accepted: true,
+  });
+  const P = { ...params, maxAccuracyM: 65, stillRadiusM: 15 };
+
+  it('30 minutos parado com o GPS espalhando ~20 m não desenha rabisco', () => {
+    const pts = Array.from({ length: 600 }, (_, i) => at(noise() * 20, noise() * 20, 25, i * 3000));
+    expect(buildTrack(pts, { ...P, stillRadiusM: 0 }).distanceM).toBeGreaterThan(5000); // sem o filtro: km de rabisco
+    expect(buildTrack(pts, P).distanceM).toBeLessThan(50);
+  });
+  it('andando continua com a distância real (±10%)', () => {
+    const pts = Array.from({ length: 150 }, (_, i) => at(i * 4 + noise() * 3, noise() * 3, 6, i * 3000));
+    const d = buildTrack(pts, P).distanceM;
+    expect(d).toBeGreaterThan(596 * 0.9);
+    expect(d).toBeLessThan(596 * 1.1);
+  });
+});
+
 describe('geo: cobertura', () => {
   const street = { id: 's', name: 'Rua', geometry: { type: 'LineString' as const, coordinates: [base, [base[0] + 0.00486, base[1]] as LngLat] }, lengthM: 0 };
   street.lengthM = lineLength(street.geometry.coordinates);

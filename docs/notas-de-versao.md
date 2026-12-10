@@ -128,3 +128,10 @@ As notas de cada atualização aparecem dentro do sistema (Sistema › Artefatos
 - O quadro do Painel da loja mostra quem está em percurso agora, com botão para finalizar, e permite cancelar um código.
 - Cada nome digitado vira um divulgador da loja (sem e-mail e sem senha); o mesmo nome na mesma loja é a mesma pessoa nos relatórios.
 
+
+## Revisão de experiência (UX)
+
+**Percurso de quem fica parado**
+- Parado no lugar (principalmente dentro de lojas e prédios), o GPS "dança" em volta da pessoa e o mapa desenhava um rabisco amarelo e vermelho, somando distância e passagens que não existiram. Agora movimentos menores que 15 m (ou que 1,5× a precisão do GPS naquele ponto) não viram linha, e só conta como andar quando 3 pontos seguidos se afastam para o mesmo lado.
+- Vale também para percursos antigos (o desenho é recalculado ao abrir). Em simulação: 30 minutos parado com o GPS espalhando ~20 m caíram de cerca de 15 km de rabisco para 0 m; andando, a distância continua a real (±10%).
+- Configurável em Integração: "Ignorar movimentos menores que (metros)". 0 desliga.
