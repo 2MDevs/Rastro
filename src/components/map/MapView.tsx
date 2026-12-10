@@ -318,7 +318,10 @@ export function MapView(props: MapViewProps) {
       layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Regular'], 'text-size': 11, 'text-offset': [0, 1.2], 'text-anchor': 'top' },
       paint: { 'text-color': theme === 'dark' ? '#E8E5DA' : '#1D1D1B', 'text-halo-color': theme === 'dark' ? '#1D1D1B' : '#FFFFFF', 'text-halo-width': 1.2 } });
     m.addLayer({ id: 'live-accuracy', type: 'circle', source: 'rs-live', paint: {
-      'circle-radius': ['interpolate', ['exponential', 2], ['zoom'], 10, ['*', ['coalesce', ['get', 'accuracyM'], 0], 0.01], 20, ['*', ['coalesce', ['get', 'accuracyM'], 0], 10]],
+      // Halo da precisão do GPS em escala real, mas limitado a 28 px: aproximando o zoom ele parava de
+      // caber na tela e cobria o mapa (a precisão do celular chega a centenas de metros)
+      'circle-radius': ['interpolate', ['exponential', 2], ['zoom'],
+        ...Array.from({ length: 11 }, (_, i) => [10 + i, ['min', ['*', ['coalesce', ['get', 'accuracyM'], 0], 0.01 * 2 ** i], 28]]).flat()] as unknown as number,
       'circle-color': MAP_COLORS.live, 'circle-opacity': 0.12 } });
     m.addLayer({ id: 'live-dot', type: 'circle', source: 'rs-live', paint: { 'circle-radius': 7, 'circle-color': ['case', ['get', 'stale'], '#85827A', MAP_COLORS.live], 'circle-stroke-color': '#FFFFFF', 'circle-stroke-width': 2 } });
     if (propsRef.current.liveLabels) m.addLayer({ id: 'live-label', type: 'symbol', source: 'rs-live', minzoom: 11,
