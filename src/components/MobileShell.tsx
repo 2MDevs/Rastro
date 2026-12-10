@@ -1,6 +1,6 @@
 import { lazy, ReactNode, Suspense, useEffect, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeft, LayoutGrid, LogOut, Map as MapIcon, Moon, MoreVertical, ShieldCheck, Sun, X } from 'lucide-react';
+import { ArrowLeft, LayoutGrid, LogOut, Map as MapIcon, Moon, EllipsisVertical, ShieldCheck, Sun, X } from 'lucide-react';
 import { currentTheme, setTheme } from '../lib/theme';
 import { useAuth } from '../lib/auth';
 import { setStoreView, useStoreView } from '../lib/storeView';
@@ -56,7 +56,7 @@ export function MobileShell({ items, admin, account, scope, tray, children }: {
   }, [sheet]);
 
   const all = [...items, ...admin, account];
-  const tabs = BOTTOM.map((p) => (p === '/' ? { to: '/', label: 'Mapa', icon: <MapIcon className="size-[18px]" /> } as NavItem : items.find((i) => i.to === p)))
+  const tabs = BOTTOM.map((p) => (p === '/' ? { to: '/', label: 'Início', icon: <MapIcon className="size-[18px]" /> } as NavItem : items.find((i) => i.to === p)))
     .filter(Boolean).slice(0, 4) as NavItem[];
   const inTabs = (to: string) => tabs.some((t) => t.to === to);
   const back = () => {
@@ -86,7 +86,7 @@ export function MobileShell({ items, admin, account, scope, tray, children }: {
           <div className="flex items-center">{tray}</div>
           <button type="button" onClick={() => setSheet('account')} aria-label="Conta e configurações" title="Conta e configurações"
             className="rs-tap-icon size-11 rounded-xl flex items-center justify-center text-ink-2 hover:bg-panel-2">
-            <MoreVertical className="size-5" />
+            <EllipsisVertical className="size-5" />
           </button>
         </div>
       </header>
@@ -109,7 +109,7 @@ export function MobileShell({ items, admin, account, scope, tray, children }: {
                 const on = (isActive || (t.to !== '/' && path.startsWith(t.to + '/'))) && sheet !== 'more';
                 return (<>
                   <span className={cx('flex items-center justify-center h-8 w-14 rounded-full transition-colors', on && 'bg-amarelo text-grafite')}>{t.icon}</span>
-                  <span className="truncate max-w-full px-1">{t.short ?? t.label}</span>
+                  <span className="truncate max-w-full text-[10.5px] tracking-tight">{t.short ?? t.label}</span>
                 </>);
               }}
             </NavLink>
