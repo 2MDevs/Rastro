@@ -1,6 +1,7 @@
 import { lazy, PointerEvent as RPointerEvent, ReactNode, Suspense, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { LayoutGrid, LogOut, Maximize2, Minimize2, Minus, Plus, ShieldCheck, X } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { LayoutGrid, LogOut, Maximize2, Minimize2, Minus, PictureInPicture2, Plus, ShieldCheck, X } from 'lucide-react';
 import { useAuth } from '../lib/auth';
 import { setStoreView, useStoreView } from '../lib/storeView';
 import { Symbol } from '../brand/Logo';
@@ -54,6 +55,41 @@ export function Desk({ items, admin, account, scope, tray, children }: {
   const all = [...items, ...admin, account];
   const path = loc.pathname + loc.search;
   const small = typeof window !== 'undefined' && window.innerWidth < 768;
+  // Janela fora do navegador (Chrome, Edge e Opera no computador): arrastar até a borda e soltar
+  const pipSupported = typeof window !== 'undefined' && 'documentPictureInPicture' in window;
+  const [pip, setPip] = useState<Window | null>(null);
+  const [edge, setEdge] = useState(false);
+  const popOut = async () => {
+    if (!pipSupported || pip) return;
+    try {
+      const w: Window = await (window as any).documentPictureInPicture.requestWindow({ width: Math.round(st.rect.w), height: Math.round(st.rect.h) });
+      // Mesmo visual da plataforma: copia os estilos, a fonte e o tema
+      for (const sheet of Array.from(document.styleSheets)) {
+        try {
+          const style = w.document.createElement('style');
+          style.textContent = Array.from(sheet.cssRules).map((r) => r.cssText).join('\n');
+          w.document.head.appendChild(style);
+        } catch {
+          if (sheet.href) { const link = w.document.createElement('link'); link.rel = 'stylesheet'; link.href = sheet.href; w.document.head.appendChild(link); }
+        }
+      }
+      w.document.documentElement.dataset.theme = document.documentElement.dataset.theme ?? '';
+      w.document.title = 'RASTRO';
+      w.document.body.style.margin = '0';
+      w.document.body.style.height = '100vh';
+      w.addEventListener('pagehide', () => setPip(null));
+      setPip(w);
+      setSt((s) => ({ ...s, open: true }));
+    } catch { /* navegador recusou (ex.: sem o gesto do usuário): a janela fica na página */ }
+  };
+  // Tema trocado: a janela destacada acompanha. Janela fechada pelo menu: a destacada fecha junto.
+  useEffect(() => {
+    if (!pip) return;
+    const onTheme = (e: any) => { pip.document.documentElement.dataset.theme = e.detail; };
+    window.addEventListener('rastro-tema', onTheme);
+    return () => window.removeEventListener('rastro-tema', onTheme);
+  }, [pip]);
+  useEffect(() => { if (pip && !st.open) pip.close(); }, [pip, st.open]);
   useEffect(() => { try { sessionStorage.setItem(KEY, JSON.stringify(st)); } catch { /* ok */ } }, [st]);
 
   // Endereço mudou (menu, link dentro da tela ou clique numa loja do mapa): abre/atualiza a aba
@@ -90,6 +126,7 @@ export function Desk({ items, admin, account, scope, tray, children }: {
   const close = () => { setSt((s) => ({ ...s, tabs: [], open: false })); go(null); };
   const toggleMax = () => setSt((s) => ({ ...s, max: !s.max }));
   const startClick = () => {
+    if (pip) { pip.close(); return; } // janela destacada: o menu traz ela de volta
     if (st.open) { minimize(); return; }
     if (active) activate(active); else newTab();
   };
@@ -106,11 +143,14 @@ export function Desk({ items, admin, account, scope, tray, children }: {
     if (mode === 'move' && (e.target as HTMLElement).closest('button,a')) return;
     e.preventDefault();
     drag.current = { mode, sx: e.clientX, sy: e.clientY, r: st.rect };
+    // Captura o ponteiro: o arraste continua mesmo quando passa da borda do navegador
+    try { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); } catch { /* ok */ }
+    const atEdge = (ev: PointerEvent) => ev.clientX <= 2 || ev.clientY <= 2 || ev.clientX >= window.innerWidth - 3 || ev.clientY >= window.innerHeight - 3;
     const onMove = (ev: PointerEvent) => {
       const d = drag.current; if (!d) return;
       const dx = ev.clientX - d.sx, dy = ev.clientY - d.sy;
       let { x, y, w, h } = d.r;
-      if (d.mode === 'move') { x += dx; y = Math.max(0, y + dy); }
+      if (d.mode === 'move') { x += dx; y = Math.max(0, y + dy); if (pipSupported) setEdge(atEdge(ev)); }
       else {
         if (d.mode.includes('e')) w = Math.max(420, w + dx);
         if (d.mode.includes('s')) h = Math.max(300, h + dy);
@@ -119,7 +159,11 @@ export function Desk({ items, admin, account, scope, tray, children }: {
       }
       setSt((s) => ({ ...s, rect: { x, y, w, h } }));
     };
-    const onUp = () => { drag.current = null; window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); document.body.style.userSelect = ''; };
+    const onUp = (ev: PointerEvent) => {
+      // Soltou na borda do navegador: a janela sai para fora (se o navegador suportar)
+      if (drag.current?.mode === 'move' && pipSupported && atEdge(ev)) { const back = drag.current.r; setSt((s) => ({ ...s, rect: back })); popOut(); }
+      setEdge(false);
+      drag.current = null; window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); document.body.style.userSelect = ''; };
     document.body.style.userSelect = 'none';
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
@@ -129,26 +173,10 @@ export function Desk({ items, admin, account, scope, tray, children }: {
   const frame = max ? { left: 0, top: 0, width: '100%', height: '100%' } : { left: st.rect.x, top: st.rect.y, width: st.rect.w, height: st.rect.h };
   const fullBleed = active?.path?.startsWith('/mapa');
 
-  return (
-    <div className="relative h-full overflow-hidden rs-immersive">
-      <Suspense fallback={null}><FranchisorMap /></Suspense>
-
-      {/* Logo: só o símbolo; o nome abre para o lado ao passar o mouse */}
-      <div className="group absolute left-3 top-[calc(0.75rem+env(safe-area-inset-top))] max-sm:top-[calc(4.25rem+env(safe-area-inset-top))] z-20 flex items-center h-11 rounded-full border border-line bg-panel/80 backdrop-blur-md shadow-lg pl-2.5 pr-2.5 hover:pr-4 transition-all">
-        <Symbol size={24} />
-        <span className="max-w-0 overflow-hidden whitespace-nowrap font-bold tracking-[0.18em] text-sm text-ink transition-all duration-300 group-hover:max-w-40 group-hover:ml-2.5">
-          RASTRO <span className="font-normal tracking-normal text-ink-3 text-xs">· {scope}</span>
-        </span>
-      </div>
-
-      {/* Conexão, avisos e tema */}
-      <div className="absolute right-3 top-[calc(0.75rem+env(safe-area-inset-top))] max-sm:top-[calc(4.25rem+env(safe-area-inset-top))] z-20 flex items-center gap-1 rounded-full border border-line bg-panel/80 backdrop-blur-md shadow-lg px-1.5 h-11">{tray}</div>
-
-      {st.open && (
-        <div role="dialog" aria-label="Janela" style={frame}
-          className={cx('absolute z-30 flex flex-col overflow-hidden border border-line bg-panel shadow-2xl rs-start-in', max ? 'rounded-none' : 'rounded-xl')}>
+  const windowBody = (popped: boolean) => (
+    <>
           {/* Barra de título com abas */}
-          <div className="flex items-end gap-1 bg-panel-2 pl-2 pt-2 select-none" onPointerDown={startDrag('move')} onDoubleClick={(e) => { if (!(e.target as HTMLElement).closest('button')) toggleMax(); }}>
+          <div className="flex items-end gap-1 bg-panel-2 pl-2 pt-2 select-none" onPointerDown={popped ? undefined : startDrag('move')} onDoubleClick={(e) => { if (!popped && !(e.target as HTMLElement).closest('button')) toggleMax(); }}>
             <div className="flex-1 min-w-0 flex items-end gap-1 overflow-x-auto no-scrollbar">
               {st.tabs.map((t) => {
                 const info = tabInfo(t.path, all);
@@ -167,21 +195,50 @@ export function Desk({ items, admin, account, scope, tray, children }: {
               <button type="button" aria-label="Nova aba" onClick={newTab} className="mb-1 shrink-0 size-7 rounded-md flex items-center justify-center text-ink-2 hover:bg-panel"><Plus className="size-4" /></button>
             </div>
             <div className="flex self-start -mt-2 shrink-0">
-              <button type="button" aria-label="Minimizar" onClick={minimize} className="h-10 w-11 flex items-center justify-center text-ink-2 hover:bg-panel"><Minus className="size-4" /></button>
-              {!small && <button type="button" aria-label={st.max ? 'Restaurar' : 'Maximizar'} onClick={toggleMax} className="h-10 w-11 flex items-center justify-center text-ink-2 hover:bg-panel">{st.max ? <Minimize2 className="size-3.5" /> : <Maximize2 className="size-3.5" />}</button>}
-              <button type="button" aria-label="Fechar janela" onClick={close} className="h-10 w-12 flex items-center justify-center text-ink-2 hover:bg-[#E81123] hover:text-white"><X className="size-4" /></button>
+              {popped ? (
+                <button type="button" onClick={() => pip?.close()} title="Voltar a janela para dentro do Rastro" className="h-10 px-3 flex items-center gap-2 text-xs text-ink-2 hover:bg-panel"><PictureInPicture2 className="size-4" />Voltar ao navegador</button>
+              ) : (<>
+                <button type="button" aria-label="Minimizar" onClick={minimize} className="h-10 w-11 flex items-center justify-center text-ink-2 hover:bg-panel"><Minus className="size-4" /></button>
+                {!small && <button type="button" aria-label={st.max ? 'Restaurar' : 'Maximizar'} onClick={toggleMax} className="h-10 w-11 flex items-center justify-center text-ink-2 hover:bg-panel">{st.max ? <Minimize2 className="size-3.5" /> : <Maximize2 className="size-3.5" />}</button>}
+                <button type="button" aria-label="Fechar janela" onClick={close} className="h-10 w-12 flex items-center justify-center text-ink-2 hover:bg-[#E81123] hover:text-white"><X className="size-4" /></button>
+              </>)}
             </div>
           </div>
           {/* Conteúdo da tela */}
           <div className={cx('relative flex-1 min-h-0 bg-bg', fullBleed ? 'overflow-hidden' : 'overflow-y-auto scroll-thin')}>
-            {active?.path ? (fullBleed ? children : <div className={cx('max-w-7xl mx-auto p-3 sm:p-6', max ? 'pb-28' : 'pb-10')}>{children}</div>)
+            {active?.path ? (fullBleed ? children : <div className={cx('max-w-7xl mx-auto p-3 sm:p-6', max && !popped ? 'pb-28' : 'pb-10')}>{children}</div>)
               : <Launcher items={items} admin={admin} account={account} scope={scope} onOpen={openItem} />}
           </div>
+    </>
+  );
+
+  return (
+    <div className="relative h-full overflow-hidden rs-immersive">
+      <Suspense fallback={null}><FranchisorMap /></Suspense>
+
+      {/* Logo: só o símbolo; o nome abre para o lado ao passar o mouse */}
+      <div className="group absolute left-3 top-[calc(0.75rem+env(safe-area-inset-top))] max-sm:top-[calc(4.25rem+env(safe-area-inset-top))] z-20 flex items-center h-11 rounded-full border border-line bg-panel/80 backdrop-blur-md shadow-lg pl-2.5 pr-2.5 hover:pr-4 transition-all">
+        <Symbol size={24} />
+        <span className="max-w-0 overflow-hidden whitespace-nowrap font-bold tracking-[0.18em] text-sm text-ink transition-all duration-300 group-hover:max-w-40 group-hover:ml-2.5">
+          RASTRO <span className="font-normal tracking-normal text-ink-3 text-xs">· {scope}</span>
+        </span>
+      </div>
+
+      {/* Conexão, avisos e tema */}
+      <div className="absolute right-3 top-[calc(0.75rem+env(safe-area-inset-top))] max-sm:top-[calc(4.25rem+env(safe-area-inset-top))] z-20 flex items-center gap-1 rounded-full border border-line bg-panel/80 backdrop-blur-md shadow-lg px-1.5 h-11">{tray}</div>
+
+      {st.open && !pip && (
+        <div role="dialog" aria-label="Janela" style={frame}
+          className={cx('absolute z-30 flex flex-col overflow-hidden border border-line bg-panel shadow-2xl rs-start-in', max ? 'rounded-none' : 'rounded-xl')}>
+          {windowBody(false)}
+          {edge && <div className="absolute inset-0 z-20 flex items-center justify-center bg-amarelo/85 text-grafite text-sm font-semibold pointer-events-none"><PictureInPicture2 className="size-5 mr-2" />Solte para tirar a janela do navegador</div>}
           {!max && ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'].map((m) => (
             <div key={m} onPointerDown={startDrag(m)} className={cx('absolute z-10', RESIZE[m])} />
           ))}
         </div>
       )}
+      {/* Janela destacada: fora do navegador, na frente de tudo (Picture-in-Picture de documento) */}
+      {pip && createPortal(<div className="h-full flex flex-col bg-panel text-ink">{windowBody(true)}</div>, pip.document.body)}
 
       {/* Barra de baixo: botão de menu + janela minimizada */}
       <div className="absolute left-1/2 -translate-x-1/2 bottom-[calc(1.25rem+env(safe-area-inset-bottom))] z-40 flex items-center gap-1.5 rounded-2xl border border-line bg-panel/80 backdrop-blur-md shadow-xl p-1.5">
