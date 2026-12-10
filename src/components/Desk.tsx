@@ -122,9 +122,22 @@ export function Desk({ items, admin, account, scope, tray, children }: {
     if (id === st.active) { const i = st.tabs.findIndex((t) => t.id === id); const next = rest[Math.max(0, i - 1)]; setSt((s) => ({ ...s, tabs: rest, active: next.id })); go(next.path); }
     else setSt((s) => ({ ...s, tabs: rest }));
   };
-  const minimize = () => { setSt((s) => ({ ...s, open: false })); go(null); };
-  const close = () => { setSt((s) => ({ ...s, tabs: [], open: false })); go(null); };
-  const toggleMax = () => setSt((s) => ({ ...s, max: !s.max }));
+  // Maximizar = tela cheia do navegador (como o F11); restaurar, minimizar ou fechar saem dela
+  const exitFull = () => { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); };
+  const minimize = () => { exitFull(); setSt((s) => ({ ...s, open: false })); go(null); };
+  const close = () => { exitFull(); setSt((s) => ({ ...s, tabs: [], open: false })); go(null); };
+  const toggleMax = () => {
+    const next = !st.max;
+    setSt((s) => ({ ...s, max: next }));
+    if (next) document.documentElement.requestFullscreen?.().catch(() => { /* navegador recusou: só maximiza na página */ });
+    else exitFull();
+  };
+  // Saiu da tela cheia pelo Esc/F11: a janela volta ao tamanho de antes
+  useEffect(() => {
+    const onFs = () => { if (!document.fullscreenElement) setSt((s) => (s.max ? { ...s, max: false } : s)); };
+    document.addEventListener('fullscreenchange', onFs);
+    return () => document.removeEventListener('fullscreenchange', onFs);
+  }, []);
   const startClick = () => {
     if (pip) { pip.close(); return; } // janela destacada: o menu traz ela de volta
     if (st.open) { minimize(); return; }
