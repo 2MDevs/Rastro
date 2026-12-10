@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Plus, ListFilter, LocateFixed, Radio, ChevronDown, ChevronUp, MapPin } from 'lucide-react';
+import { useStoreView } from '../lib/storeView';
 import { DEFAULT_FILTER, sameRules, setFilter, useMapFilter } from '../lib/mapFilter';
 import { get, qs } from '../lib/api';
 import { useAuth } from '../lib/auth';
@@ -37,7 +38,9 @@ export default function FranchisorMap() {
   const period = useMemo(() => ({ from: daysAgo(bar.days - 1), to: today() }), [bar.days]);
   // Filtragem (lojas e camadas): definida na janela "Filtragem" ou pelos atalhos da lateral
   const { filter, shortcuts } = useMapFilter();
-  const ids = filter.storeIds;
+  // Painel de uma loja aberto (visão da loja): o mapa mostra só ela, com o zoom nela e o território dela
+  const view = useStoreView();
+  const ids = view ? [view.id] : filter.storeIds;
   const idsKey = ids === null ? '*' : ids.join(',');
   const none = ids !== null && !ids.length;
   const inScope = (storeId: string) => ids === null || ids.includes(storeId);
@@ -49,7 +52,7 @@ export default function FranchisorMap() {
   const { stores, reload: reloadStores } = useStores();
   const dash = useLoad((s) => get(`/api/reports/dashboard${qs({ from: period.from, to: period.to })}`, s), [period.from, period.to]);
   const live = useLoad((s) => get<SessionInfo[]>(`/api/tracking/live`, s), []);
-  const areas = useLoad((s) => (filter.areas && !none ? get<Area[]>('/api/territory/areas', s) : Promise.resolve(null)), [filter.areas, none]);
+  const areas = useLoad((s) => ((filter.areas || view) && !none ? get<Area[]>('/api/territory/areas', s) : Promise.resolve(null)), [filter.areas, none, view?.id]);
   const routes = useLoad((s) => (filter.routes && !none && can('tracking.view') ? get(`/api/tracking/routes${qs({ storeIds: ids ?? undefined, from: period.from, to: period.to })}`, s) : Promise.resolve(null)), [filter.routes, idsKey, period.from, period.to]);
   const streets = useLoad((s) => (filter.streets && !none ? get(`/api/campaigns/map/streets${qs({ storeIds: ids ?? undefined })}`, s) : Promise.resolve(null)), [filter.streets, idsKey]);
   useRealtime('tracking', (ev) => { live.reload(true); if (filter.routes && ev?.type === 'session') routes.reload(true); }, [filter.routes, idsKey]);
@@ -112,8 +115,8 @@ export default function FranchisorMap() {
     <div className="relative h-full">
       <MapView className="absolute inset-0" stores={mapStores} live={liveFeatures} areas={areaFeatures} liveLabels
         routes={(routes.data as any)?.features ?? []} streets={(streets.data as any)?.features ?? []}
-        visible={{ stores: filter.stores, areas: filter.areas, streets: filter.streets, routes: filter.routes, live: filter.live, pois: false }}
-        fitKey={`${fitKey}-${located}-${idsKey}`} fitPadding={fitPadding} fitZoomOut={window.innerWidth < 640 ? 0.3 : 1} navigation={false} focus={focus} storeTooltip={tooltip}
+        visible={{ stores: filter.stores || !!view, areas: filter.areas || !!view, streets: filter.streets, routes: filter.routes, live: filter.live, pois: false }}
+        fitKey={`${fitKey}-${located}-${idsKey}-${areaFeatures.length}`} fitPadding={fitPadding} fitZoomOut={view ? 0 : window.innerWidth < 640 ? 0.3 : 1} navigation={false} focus={focus} storeTooltip={tooltip}
         onSelect={(s) => {
           if (s?.kind === 'store' || s?.kind === 'area') navigate(`/unidades/${s.kind === 'store' ? s.props.id : s.props.storeId}`);
           else if (s?.kind === 'live') navigate(`/percursos/${s.props.sessionId}`);

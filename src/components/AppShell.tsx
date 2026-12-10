@@ -28,10 +28,10 @@ const MAIN: NavItem[] = [
   { to: '/mapa', label: 'Mapa', icon: <Map className="size-[18px]" />, hideForPromoter: true },
   { to: '/campo', label: 'Modo campo', short: 'Campo', icon: <Navigation className="size-[18px]" />, storeOnly: true },
   { to: '/app', label: 'App Android', icon: <Download className="size-[18px]" />, hideInApp: true },
-  { to: '/percursos', label: 'Percursos', icon: <Route className="size-[18px]" />, storeOnly: true },
+  { to: '/percursos', label: 'Percursos', icon: <Route className="size-[18px]" /> },
   { to: '/campanhas', label: 'Campanhas', icon: <Megaphone className="size-[18px]" />, hideForPromoter: true },
   { to: '/unidades', label: 'Unidades', short: 'Lojas', icon: <Store className="size-[18px]" />, hideForPromoter: true },
-  { to: '/territorios', label: 'Territórios', icon: <Hexagon className="size-[18px]" />, cap: 'territory.manage', storeOnly: true },
+  { to: '/territorios', label: 'Territórios', icon: <Hexagon className="size-[18px]" />, cap: 'territory.manage' },
   { to: '/relatorios', label: 'Relatórios', icon: <BarChart3 className="size-[18px]" />, cap: 'reports.view' },
   { to: '/filtragem', label: 'Filtragem do mapa', short: 'Filtragem', icon: <ListFilter className="size-[18px]" />, cap: 'matrix.view', matrixOnly: true },
 ];

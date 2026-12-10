@@ -120,7 +120,7 @@ export function CampaignForm({ campaign, onClose, onSaved, defaultStoreId }: { c
         {!campaign && <Field label="Loja"><StoreSelect value={storeId} onChange={setStoreId} allowAll={false} className="w-full" /></Field>}
         <Field label="Nome"><Input value={name} onChange={(e) => setName(e.target.value)} maxLength={120} /></Field>
         <Field label="Descrição"><Textarea value={description} onChange={(e) => setDescription(e.target.value)} maxLength={2000} /></Field>
-        <Field label="Território" hint={!areas.length ? 'Esta loja ainda não tem território. Crie em Territórios.' : 'As ruas planejadas são buscadas dentro deste território.'}>
+        <Field label="Território" hint={!areas.length ? <>Esta loja ainda não tem território. <Link to={`/territorios${qs({ loja: storeId })}`} className="underline font-medium text-ink" onClick={onClose}>Criar território</Link></> : 'As ruas planejadas são buscadas dentro deste território.'}>
           <Select value={areaId} onChange={(e) => setAreaId(e.target.value)}>
             <option value="">A definir</option>
             {areas.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}

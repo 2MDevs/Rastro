@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { getStoreView, setStoreView } from '../lib/storeView';
-import { ArrowLeft, MapPin, Crosshair, Users as UsersIcon, UserPlus, Link2, X, Megaphone, Route as RouteIcon, Clock, Target, Radio, Smartphone } from 'lucide-react';
+import { ArrowLeft, MapPin, Crosshair, Users as UsersIcon, UserPlus, Link2, X, Megaphone, Route as RouteIcon, Clock, Target, Radio, Smartphone, Hexagon } from 'lucide-react';
 import { FieldCodesCard } from '../components/FieldCodes';
 import { ApiError, del, get, post, qs } from '../lib/api';
 import { useAuth } from '../lib/auth';
@@ -95,6 +95,7 @@ export default function StorePanel() {
         actions={<>
           <Link to={`/mapa?loja=${s.id}`}><Button icon={<MapPin className="size-4" />}>Abrir no mapa</Button></Link>
           <Link to={`/campanhas?loja=${s.id}`}><Button icon={<Megaphone className="size-4" />}>Campanhas</Button></Link>
+          {can('territory.manage') && <Link to={`/territorios?loja=${s.id}`}><Button icon={<Hexagon className="size-4" />}>Territórios</Button></Link>}
         </>} />
 
       {!s.location && (

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Hexagon, Plus, Circle, PenLine, Archive, MapPin, Trash2, Check, RotateCcw } from 'lucide-react';
 import { ApiError, del, get, patch, post, qs } from '../lib/api';
 import { useLoad } from '../lib/useLoad';
@@ -15,7 +16,9 @@ export default function Territories() {
   const toast = useToast();
   const confirm = useConfirm();
   const { stores } = useStores();
-  const [storeId, setStoreId] = useState('');
+  // Vindo do painel da loja (?loja=), já abre naquela loja
+  const [params] = useSearchParams();
+  const [storeId, setStoreId] = useState(params.get('loja') ?? '');
   const [tab, setTab] = useState<'areas' | 'pois'>('areas');
   const store = stores.find((s) => s.id === storeId);
   const areas = useLoad((s) => storeId ? get<Area[]>(`/api/territory/areas${qs({ storeId })}`, s) : Promise.resolve([]), [storeId]);
