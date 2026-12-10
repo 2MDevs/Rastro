@@ -153,3 +153,20 @@ describe('iPhone: Traccar Client pelo link da loja', () => {
     expect(r2.body.traccar).toEqual({ identifier: null, configure: false });
   });
 });
+
+describe('iPhone: configuração do Traccar Client de novo', () => {
+  it('durante o percurso gera outro identificador e o anterior para de valer', async () => {
+    const c = await newCode();
+    const a = request.agent(app);
+    const r = await a.post('/api/field/redeem').send({ code: c.code, name: 'Elisa', platform: 'TRACCAR_CLIENT' });
+    const old = r.body.traccar.identifier;
+    const cfg = await a.post('/api/field/traccar-config').send({});
+    expect(cfg.status).toBe(200);
+    expect(cfg.body.identifier).not.toBe(old);
+    const pos = (id: string) => request(app).post('/api/gps/osmand').send({ device_id: id, location: { timestamp: iso(Date.now()), uuid: `e-${id}`, coords: { latitude: base.lat, longitude: base.lng } } });
+    expect((await pos(old)).status).toBe(404);
+    expect((await pos(cfg.body.identifier)).body.accepted).toBe(1);
+    await a.post('/api/field/finish').send({});
+    expect((await a.post('/api/field/traccar-config').send({})).status).toBe(409);
+  });
+});
