@@ -140,3 +140,20 @@ body {
 .rs-gear { opacity: 0; transition: opacity .2s ease; }
 .rs-gear:hover, .rs-gear:focus-visible, .rs-gear.is-open { opacity: 1; }
 @media (hover: none) { .rs-gear { opacity: 1; } }
+
+/* Itens de grade podem encolher: sem isso, um texto longo ou um mapa dentro de uma coluna
+   alarga a grade além da tela no celular (o Painel da loja ficava cortado à direita) */
+.grid > * { min-width: 0; }
+
+/* Mapa da Matriz: os créditos do mapa sobem para não ficarem embaixo do botão "Cadastrar loja" */
+.rs-matriz-map .maplibregl-ctrl-bottom-right { bottom: calc(4.25rem + env(safe-area-inset-bottom)); }
+
+/* Tabela em cartões no celular: célula sem informação ("—") não ocupa uma linha inteira do cartão */
+@media (max-width: 767px) {
+  .rt td:has(> .rs-vazio:only-child) { display: none; }
+}
+
+/* Mapa longe (rede inteira): só os pinos das lojas, sem os nomes amontoados; a loja escolhida mantém o nome */
+.rs-map-far .rs-store-name { display: none; }
+.rs-map-far .rs-store-marker:hover .rs-store-name,
+.rs-map-far .rs-store-marker:focus-visible .rs-store-name { display: block; }

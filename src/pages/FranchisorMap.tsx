@@ -112,7 +112,7 @@ export default function FranchisorMap() {
   };
 
   return (
-    <div className="relative h-full">
+    <div className="relative h-full rs-matriz-map">
       <MapView className="absolute inset-0" stores={mapStores} live={liveFeatures} areas={areaFeatures} liveLabels
         routes={(routes.data as any)?.features ?? []} streets={(streets.data as any)?.features ?? []}
         visible={{ stores: filter.stores || !!view, areas: filter.areas || !!view, streets: filter.streets, routes: filter.routes, live: filter.live, pois: false }}
@@ -177,7 +177,7 @@ export default function FranchisorMap() {
             {!!live.data?.length && <span className="absolute inline-flex size-full rounded-full bg-[#2563EB] opacity-60 animate-ping" />}
             <span className="relative inline-flex size-2.5 rounded-full bg-[#2563EB]" />
           </span>
-          <Radio className="size-4 hidden sm:block" /><span className="hidden sm:inline">Em campo ·</span> {num(live.data?.length ?? 0)}
+          <Radio className="size-4 hidden sm:block" /><span>Em campo ·</span> {num(live.data?.length ?? 0)}
           {liveOpen ? <ChevronDown className="size-4" /> : <ChevronUp className="size-4" />}
         </button>
       </div>

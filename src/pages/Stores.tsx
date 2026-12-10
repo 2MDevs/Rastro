@@ -4,7 +4,7 @@ import { Plus, Store as StoreIcon, MapPin, Pencil, Crosshair, LayoutDashboard, L
 import { ApiError, get, patch, post, put } from '../lib/api';
 import { parseCoords } from '../lib/coords';
 import { useAuth } from '../lib/auth';
-import { relative } from '../lib/format';
+import { num, plural, relative } from '../lib/format';
 import type { LatLng, Store } from '../lib/types';
 import { useStores, invalidateStores } from '../components/filters';
 import { MapView } from '../components/map/MapView';
@@ -40,7 +40,7 @@ export default function Stores() {
                   </div>
                 </Td>
                 <Td className="text-xs text-ink-2 whitespace-nowrap">{s.activeCampaigns} campanha(s) ativa(s)<div className="text-ink-3">{s.areas} território(s)</div></Td>
-                <Td className="text-xs text-ink-3 whitespace-nowrap">{s.lastActivityAt ? relative(s.lastActivityAt) : '—'}</Td>
+                <Td className="text-xs text-ink-3 whitespace-nowrap">{s.lastActivityAt ? relative(s.lastActivityAt) : <span className="rs-vazio">—</span>}</Td>
                 <Td className="text-right whitespace-nowrap w-px">
                   <span className="inline-flex gap-1" onClick={(e) => e.stopPropagation()}>
                     <Link to={`/unidades/${s.id}`}><Button variant="ghost" icon={<LayoutDashboard className="size-4" />}>Abrir</Button></Link>

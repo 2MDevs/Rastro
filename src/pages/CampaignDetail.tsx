@@ -115,10 +115,14 @@ export default function CampaignDetail() {
       <PageHeader title={camp.name}
         subtitle={<span className="inline-flex flex-wrap items-center gap-2"><Badge tone={STATUS_TONE[camp.status as keyof typeof STATUS_TONE]}>{camp.statusLabel}</Badge>{camp.storeName} · {date(camp.startDate)} a {date(camp.endDate)}</span>}
         actions={manage && <>
-          {camp.transitions.map((t: string) => (
-            <Button key={t} variant={t === 'ACTIVE' ? 'primary' : t === 'CANCELLED' ? 'danger' : 'secondary'} onClick={() => setStatusTarget(t)}>{ACTION_LABEL[t]}</Button>
+          {/* Cancelar é definitivo: fica por último e discreto, longe do dedo (antes tinha o mesmo destaque de Pausar e Concluir) */}
+          {camp.transitions.filter((t: string) => t !== 'CANCELLED').map((t: string) => (
+            <Button key={t} variant={t === 'ACTIVE' ? 'primary' : 'secondary'} onClick={() => setStatusTarget(t)}>{ACTION_LABEL[t]}</Button>
           ))}
           {editable && <Button icon={<Pencil className="size-4" />} onClick={() => setEditing(true)}>Editar</Button>}
+          {camp.transitions.includes('CANCELLED') && (
+            <button type="button" onClick={() => setStatusTarget('CANCELLED')} className="h-10 px-3 text-sm text-danger hover:underline underline-offset-4">{ACTION_LABEL.CANCELLED}</button>
+          )}
         </>} />
 
       <Card padded={false} className="mb-5">
@@ -127,7 +131,8 @@ export default function CampaignDetail() {
           <Stat label="Ruas planejadas" value={camp.streetsCount ? `${camp.streetsCount}` : 'Nenhuma'} hint={camp.streetsCount ? distance(camp.plannedLengthM) : undefined} />
           <Stat label="Responsáveis" value={camp.assignees.length || 'A definir'} hint={camp.assignees.map((a: any) => a.name.split(' ')[0]).join(', ')} />
           <Stat label="Percursos" value={camp.sessionsCount} hint={camp.liveSessions ? `${camp.liveSessions} em campo agora` : undefined} />
-          <Stat label="Cobertura estimada" value={cov?.status === 'OK' ? pct(cov.percent) : cov ? 'Sem cálculo válido' : 'Não calculada'} hint={cov ? `calculada ${relative(cov.computedAt)}` : undefined} />
+          <Stat label="Cobertura estimada" value={cov?.status === 'OK' ? pct(cov.percent) : !camp.streetsCount ? 'Sem ruas planejadas' : cov ? 'Sem cálculo válido' : 'Não calculada'}
+            hint={!camp.streetsCount ? 'Planeje as ruas na aba Planejamento para medir a cobertura' : cov ? `calculada ${relative(cov.computedAt)}` : undefined} />
         </div>
         {camp.description && <p className="px-5 pb-4 text-sm text-ink-2 whitespace-pre-line">{camp.description}</p>}
       </Card>

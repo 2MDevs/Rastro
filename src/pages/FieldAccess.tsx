@@ -163,7 +163,9 @@ export function FieldAppPage() {
             <h1 className="text-lg font-semibold text-ink">Começar percurso</h1>
             <p className="text-sm text-ink-3 mt-1">Digite seu nome e o código que a loja passou.</p>
           </div>
-          {!native && <Notice tone="warn" icon={<Smartphone className="size-4" />}>Esta tela é do app Android do RASTRO. No iPhone, abra o link que a loja enviou.</Notice>}
+          {!native && (/Android/i.test(navigator.userAgent)
+            ? <Notice tone="warn" icon={<Smartphone className="size-4" />}>Pelo navegador o GPS para quando a tela apaga. <a href="/app" className="font-semibold underline">Baixe o app do RASTRO</a> e digite o código por lá.</Notice>
+            : <Notice tone="warn" icon={<Smartphone className="size-4" />}>Esta tela é do app Android do RASTRO. No iPhone, abra o link que a loja enviou.</Notice>)}
           <CodeForm platform="ANDROID_APP" endedReason={pass?.endReason} onDone={(r) => { setPass(r.pass); if (native) startNative(r.pass); }} />
         </div>
       )}

@@ -135,3 +135,23 @@ As notas de cada atualização aparecem dentro do sistema (Sistema › Artefatos
 - Parado no lugar (principalmente dentro de lojas e prédios), o GPS "dança" em volta da pessoa e o mapa desenhava um rabisco amarelo e vermelho, somando distância e passagens que não existiram. Agora movimentos menores que 15 m (ou que 1,5× a precisão do GPS naquele ponto) não viram linha, e só conta como andar quando 3 pontos seguidos se afastam para o mesmo lado.
 - Vale também para percursos antigos (o desenho é recalculado ao abrir). Em simulação: 30 minutos parado com o GPS espalhando ~20 m caíram de cerca de 15 km de rabisco para 0 m; andando, a distância continua a real (±10%).
 - Configurável em Integração: "Ignorar movimentos menores que (metros)". 0 desliga.
+
+**Celular**
+- Painel da loja (e outras telas com colunas) não fica mais cortado à direita no celular: o conteúdo passava da largura da tela.
+- A janela das telas guarda o tamanho; se a tela do aparelho mudar (girar o celular, sair da tela cheia, outro monitor), ela volta a caber na tela em vez de ficar minúscula ou maior que a tela.
+- Barra de números do topo mostra o nome de cada número também no celular, e o botão "Em campo" diz o que conta.
+- Os créditos do mapa não ficam mais embaixo do botão amarelo "Cadastrar loja".
+- Página do código do divulgador aberta no navegador do Android agora manda baixar o app (antes falava de iPhone).
+
+**Login**
+- O formulário aparece na hora; o mapa do fundo carrega por trás (antes a tela "Carregando o mapa…" escondia o login por até 10 segundos).
+
+**Mapa da Matriz**
+- Com a rede inteira na tela, os nomes das lojas se amontoavam; longe, aparecem só os pinos (o nome aparece ao passar o mouse e volta ao aproximar).
+- Indicador "Km percorridos" virou "Percorrido" (o valor vem em m ou km). "Panfletos entregues", que ainda não é registrado, saiu do padrão da barra e foi trocado por "Em campo agora" (quem já escolheu os indicadores mantém a escolha).
+
+**Unidades, campanhas e percursos**
+- Unidades: busca por nome, código ou endereço (com mais de 6 lojas) e textos sem "(s)": "1 campanha ativa", "3 territórios".
+- Campanha: "Cancelar campanha" (definitivo) ficou por último e discreto, longe de Pausar e Concluir. Sem ruas planejadas, a cobertura diz isso e explica como medir.
+- Percurso de quem ficou parado: aviso explicando que o celular ficou no mesmo lugar e por que não há linha no mapa.
+- Painel da loja: "1 percurso", cobertura "Não medida" no lugar de "Sem cálculo", e histórico de códigos com frase completa.

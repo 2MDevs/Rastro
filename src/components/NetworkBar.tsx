@@ -12,7 +12,8 @@ export type MetricKey = 'stores' | 'km' | 'leaflets' | 'live' | 'coverage' | 'ca
 export interface BarConfig { metrics: MetricKey[]; days: number }
 
 const KEY = 'rastro-matriz-barra';
-export const DEFAULT_BAR: BarConfig = { metrics: ['stores', 'km', 'leaflets'], days: 30 };
+// Panfletos entregues ainda não são registrados: fora do padrão para não mostrar um "—" sem explicação
+export const DEFAULT_BAR: BarConfig = { metrics: ['stores', 'km', 'live'], days: 30 };
 export function loadBarConfig(): BarConfig {
   try { const v = JSON.parse(localStorage.getItem(KEY) || 'null'); if (v && Array.isArray(v.metrics) && v.days) return v; } catch { /* ok */ }
   return DEFAULT_BAR;
@@ -21,8 +22,8 @@ function saveBarConfig(c: BarConfig) { try { localStorage.setItem(KEY, JSON.stri
 
 export const METRICS: { key: MetricKey; label: string }[] = [
   { key: 'stores', label: 'Lojas' },
-  { key: 'km', label: 'Km percorridos' },
-  { key: 'leaflets', label: 'Panfletos entregues' },
+  { key: 'km', label: 'Percorrido' },
+  { key: 'leaflets', label: 'Panfletos entregues (em breve)' },
   { key: 'live', label: 'Em campo agora' },
   { key: 'coverage', label: 'Cobertura' },
   { key: 'campaigns', label: 'Campanhas ativas' },
@@ -89,11 +90,12 @@ export function NetworkBar({ config, onConfig, data, onFilter, filterActive }: {
         {config.metrics.map((k) => {
           const m = metric(k, data);
           return (
-            <div key={k} className="flex items-center gap-2" title={m.hint}>
+            <div key={k} className="flex items-center gap-2" title={m.hint} aria-label={`${METRICS.find((x) => x.key === k)!.label}: ${m.value}. ${m.hint}`}>
               <Ring value={m.ring} color={m.color}>{m.icon}</Ring>
               <div className="leading-tight">
                 <div className="text-[13px] font-semibold tabular whitespace-nowrap">{m.value}</div>
-                <div className="hidden sm:block text-[10px] text-white/55 whitespace-nowrap">{METRICS.find((x) => x.key === k)!.label}</div>
+                {/* no celular o nome também aparece (antes era só o número, sem dizer o que era) */}
+                <div className="text-[9px] sm:text-[10px] text-white/55 whitespace-nowrap">{METRICS.find((x) => x.key === k)!.label.replace(' (em breve)', '')}</div>
               </div>
             </div>
           );

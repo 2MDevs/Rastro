@@ -5,7 +5,7 @@ import { ApiError, get, post, qs } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useLoad } from '../lib/useLoad';
 import { useRealtime } from '../lib/events';
-import { dateTime, distance, duration, relative } from '../lib/format';
+import { dateTime, distance, duration, plural, relative } from '../lib/format';
 import { MapView, MapFeature } from '../components/map/MapView';
 import { Legend } from '../components/map/LayerPanel';
 import { useToast } from '../components/toast';
@@ -59,10 +59,17 @@ export default function SessionDetail() {
           {d.status === 'IN_PROGRESS' && can('campaigns.manage') && <Button variant="danger" icon={<Square className="size-4" />} onClick={finish}>Encerrar</Button>}
         </>} />
       {d.state === 'NO_COMMUNICATION' && <div className="mb-4"><Notice tone="warn">Sem comunicação desde {relative(d.lastPointReceivedAt ?? d.startedAt)}. O aparelho pode estar sem internet (os pontos chegam depois) ou o rastreamento parou.</Notice></div>}
-      {d.state === 'SYNC_PENDING' && <div className="mb-4"><Notice tone="info">O aparelho informou {d.pendingPointsReported} ponto(s) ainda não enviados. Eles aparecem aqui quando a internet voltar.</Notice></div>}
+      {d.state === 'SYNC_PENDING' && <div className="mb-4"><Notice tone="info">O aparelho informou {plural(d.pendingPointsReported, 'ponto ainda não enviado', 'pontos ainda não enviados')}. Eles aparecem aqui quando a internet voltar.</Notice></div>}
+      {/* GPS ligado por bastante tempo sem deslocamento: deixa claro que a pessoa ficou parada (o mapa fica sem linha) */}
+      {t.validPoints >= 10 && t.distanceM < 30 && (seconds ?? 0) >= 300 && (
+        <div className="mb-4"><Notice tone="warn">
+          Neste percurso o celular ficou <strong>parado no mesmo lugar</strong> ({duration(seconds)} com o GPS ligado e menos de 30 m de deslocamento).
+          O GPS costuma "tremer" alguns metros em volta de quem está parado; isso não é desenhado como caminho nem conta na distância.
+        </Notice></div>
+      )}
       <Card padded={false} className="mb-5">
         <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-5 p-4 sm:p-5">
-          <Stat label="Distância válida" value={distance(t.distanceM)} hint={`${t.gaps} interrupção(ões) de sinal`} />
+          <Stat label="Distância válida" value={distance(t.distanceM)} hint={t.gaps ? plural(t.gaps, 'interrupção de sinal', 'interrupções de sinal') : 'sem interrupções de sinal'} />
           <Stat label="Duração" value={duration(seconds)} hint={`${dateTime(d.startedAt)} → ${d.finishedAt ? dateTime(d.finishedAt) : 'em andamento'}`} />
           <Stat label="Pontos válidos" value={`${t.validPoints} de ${t.totalPoints}`} hint={`${t.discarded.lowAccuracy} imprecisos · ${t.discarded.jumps} saltos · ${t.discarded.rejected} recusados`} />
           <Stat label="Precisão mediana" value={t.medianAccuracyM === null ? '—' : `± ${t.medianAccuracyM} m`} hint={`limite para contar: ${t.params.maxAccuracyM} m`} />

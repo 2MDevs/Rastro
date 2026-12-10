@@ -28,10 +28,22 @@ function defaultRect(): Rect {
   const w = Math.min(1180, W - 96), h = Math.min(780, H - DOCK_H - 64);
   return { x: Math.max(16, (W - w) / 2), y: Math.max(16, (H - DOCK_H - h) / 2), w, h };
 }
+/**
+ * A posição e o tamanho da janela ficam guardados na aba do navegador. Se a tela mudou de tamanho
+ * (girou o celular, saiu da tela cheia, abriu em outro monitor), a janela guardada podia ficar minúscula
+ * ou maior que a tela: aqui ela volta para o tamanho padrão ou é encaixada dentro da tela.
+ */
+function fitRect(r: Rect | undefined): Rect {
+  const W = window.innerWidth, H = window.innerHeight;
+  const d = defaultRect();
+  if (!r || !Number.isFinite(r.w) || !Number.isFinite(r.h)) return d;
+  if (r.w < Math.min(480, d.w * 0.55) || r.h < Math.min(360, d.h * 0.55) || r.w > W || r.h > H - DOCK_H + 16) return d;
+  return { ...r, x: Math.min(Math.max(8, r.x), W - r.w - 8), y: Math.min(Math.max(8, r.y), Math.max(8, H - DOCK_H - r.h)) };
+}
 function load(): DeskState {
   try {
     const s = JSON.parse(sessionStorage.getItem(KEY) || 'null');
-    if (s && Array.isArray(s.tabs)) return { ...s, open: false };
+    if (s && Array.isArray(s.tabs)) return { ...s, open: false, rect: fitRect(s.rect) };
   } catch { /* ok */ }
   return { tabs: [], active: 0, open: false, max: false, rect: defaultRect() };
 }
@@ -52,6 +64,17 @@ export function Desk({ items, admin, account, scope, tray, children }: {
   const navigate = useNavigate();
   const view = useStoreView();
   const [st, setSt] = useState<DeskState>(load);
+  // Tela mudou de tamanho: encaixa a janela de novo (e o modo celular, que usa a tela inteira, é recalculado)
+  const [, setViewport] = useState(0);
+  useEffect(() => {
+    let t: number | undefined;
+    const onResize = () => {
+      clearTimeout(t);
+      t = window.setTimeout(() => { setSt((s) => ({ ...s, rect: fitRect(s.rect) })); setViewport((n) => n + 1); }, 150);
+    };
+    window.addEventListener('resize', onResize);
+    return () => { clearTimeout(t); window.removeEventListener('resize', onResize); };
+  }, []);
   const all = [...items, ...admin, account];
   const path = loc.pathname + loc.search;
   const small = typeof window !== 'undefined' && window.innerWidth < 768;
