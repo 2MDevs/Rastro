@@ -146,7 +146,9 @@ body {
 .grid > * { min-width: 0; }
 
 /* Mapa da Matriz: os créditos do mapa sobem para não ficarem embaixo do botão "Cadastrar loja" */
-.rs-matriz-map .maplibregl-ctrl-bottom-right { bottom: calc(4.25rem + env(safe-area-inset-bottom)); }
+.rs-matriz-map .maplibregl-ctrl-bottom-right { bottom: calc(4.25rem + var(--rs-bar, 0px) + env(safe-area-inset-bottom)); }
+/* Celular: a barra de atalhos flutua por cima do mapa; botões do mapa sobem para não ficar atrás dela */
+.rs-mobile-map { --rs-bar: 5.25rem; }
 
 /* Tabela em cartões no celular: célula sem informação ("—") não ocupa uma linha inteira do cartão */
 @media (max-width: 767px) {
@@ -180,3 +182,11 @@ body {
 @keyframes rs-sheet-in { from { transform: translateY(24px); opacity: .6; } to { transform: none; opacity: 1; } }
 .rs-sheet-in { animation: rs-sheet-in .18s ease-out; }
 @media (prefers-reduced-motion: reduce) { .rs-sheet-in { animation: none; } }
+/* Painel "+" do celular: cresce a partir do botão redondo; itens entram em sequência */
+@keyframes rs-pop-in { from { transform: translateY(18px) scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes rs-pop-item { from { transform: translateY(6px) scale(.85); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes rs-fade-in { from { opacity: 0; } to { opacity: 1; } }
+.rs-pop-in { transform-origin: calc(100% - 1.9rem) 100%; animation: rs-pop-in .26s cubic-bezier(.2,.9,.3,1.15); }
+.rs-pop-item { animation: rs-pop-item .22s ease-out both; }
+.rs-fade-in { animation: rs-fade-in .2s ease-out; }
+@media (prefers-reduced-motion: reduce) { .rs-pop-in, .rs-pop-item, .rs-fade-in { animation: none; } }

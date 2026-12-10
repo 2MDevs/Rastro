@@ -154,7 +154,7 @@ export default function FranchisorMap() {
       </div>
 
       {/* Em campo agora */}
-      <div className="absolute left-3 bottom-[calc(1.25rem+env(safe-area-inset-bottom))] z-10 max-w-[calc(100%-1.5rem)] sm:max-w-xs">
+      <div className="absolute left-3 bottom-[calc(1.25rem+var(--rs-bar,0px)+env(safe-area-inset-bottom))] z-10 max-w-[calc(100%-1.5rem)] sm:max-w-xs">
         {liveOpen && (
           <div className="mb-2 rounded-2xl border border-line bg-panel/95 backdrop-blur shadow-lg max-h-64 overflow-y-auto scroll-thin">
             {live.data?.length ? (
@@ -185,7 +185,7 @@ export default function FranchisorMap() {
       {/* Cadastrar loja */}
       {can('stores.manage') && (
         <button type="button" onClick={() => setCreating(true)} title="Cadastrar loja"
-          className="group absolute right-3 bottom-[calc(1.25rem+env(safe-area-inset-bottom))] z-10 inline-flex items-center rounded-full bg-amarelo text-grafite p-2.5 hover:pr-4 h-12 font-semibold shadow-xl transition-all">
+          className="group absolute right-3 bottom-[calc(1.25rem+var(--rs-bar,0px)+env(safe-area-inset-bottom))] z-10 inline-flex items-center rounded-full bg-amarelo text-grafite p-2.5 hover:pr-4 h-12 font-semibold shadow-xl transition-all">
           <span className="flex items-center justify-center size-7 rounded-full bg-grafite text-amarelo shrink-0"><Plus className="size-4" /></span>
           <Reveal>Cadastrar loja</Reveal>
         </button>

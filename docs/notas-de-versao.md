@@ -167,7 +167,7 @@ As notas de cada atualização aparecem dentro do sistema (Sistema › Artefatos
 
 ### Celular com cara de aplicativo (Painel Matriz)
 - No celular, a Matriz não usa mais janelas e abas: cada tela ocupa a tela inteira, como um aplicativo.
-- Embaixo ficam os atalhos mais usados (Mapa, Unidades, Campanhas, Relatórios) e o botão **Mais**, com todas as outras telas e a Administração.
+- Embaixo fica uma barra flutuante, sem faixa de fundo (a tela rola por baixo dela), com os 4 atalhos mais usados (Início com o mapa da rede, Lojas, Campanhas, Relatórios) e, ao lado, um botão redondo **+**: ele abre um painel com todas as outras telas e a Administração, e vira **×** para fechar.
 - Em cima ficam o nome da tela, a seta de voltar (nas telas de detalhe), o sino de avisos e o menu **⋮** com a conta: Segurança da conta, tema claro/escuro, voltar ao Painel Matriz (na visão de uma loja) e Sair.
 - O botão **voltar do celular** agora funciona: volta para a tela anterior, fecha o menu aberto e, a partir de qualquer atalho, volta para o mapa antes de sair.
 - No computador nada muda: continua a área de trabalho com janelas e abas.
