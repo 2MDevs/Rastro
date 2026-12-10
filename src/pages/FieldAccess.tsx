@@ -196,6 +196,18 @@ export function StoreLinkPage() {
   if (store === null) return <Frame><ErrorBox>Loja não encontrada. Confira o link que a loja enviou.</ErrorBox></Frame>;
 
   const traccarId = readLocal().traccarId;
+  async function showConfig() {
+    setBusy(true);
+    try {
+      const r = await post('/api/field/traccar-config', {});
+      writeLocal({ traccarId: r.identifier });
+      setConfigure(r.identifier);
+    } catch (err) { if (err instanceof ApiError && err.status === 409) refresh(); }
+    finally { setBusy(false); }
+  }
+  // Enquanto o Traccar Client não mandou nenhuma posição, a configuração fica aberta na tela
+  const needsConfig = !!pass?.active && pass.platform === 'TRACCAR_CLIENT' && !pass.lastPointReceivedAt;
+  const configId = configure ?? (needsConfig ? traccarId : null);
   const traccarBox = (id: string, first: boolean) => (
     <div className="rounded-xl border border-line bg-panel-2 p-4 space-y-3 text-sm">
       <div className="font-semibold text-ink">{first ? 'Falta só configurar o Traccar Client' : 'Configuração do Traccar Client'}</div>
@@ -219,9 +231,16 @@ export function StoreLinkPage() {
         {ios || (!android && pass?.active) ? (
           pass === undefined ? <Spinner /> : pass?.active ? (
             <Running pass={pass} busy={busy} onFinish={finish} extra={<>
-              {configure && traccarBox(configure, true)}
-              {!configure && <Notice tone="info" icon={<Smartphone className="size-4" />}>Deixe o <strong>rastreamento ligado no Traccar Client</strong>. Pode apagar a tela e guardar o celular. Não feche o app pela lista de apps abertos.</Notice>}
-              {!configure && traccarId && <details className="text-xs text-ink-3"><summary className="cursor-pointer">Configurar o Traccar Client de novo</summary><div className="mt-2">{traccarBox(traccarId, false)}</div></details>}
+              {configId && traccarBox(configId, true)}
+              {!configId && needsConfig && (
+                <div className="rounded-xl border border-line bg-panel-2 p-4 space-y-2 text-sm">
+                  <div className="font-semibold text-ink">O Traccar Client ainda não mandou nenhuma posição</div>
+                  <p className="text-xs text-ink-3">Toque abaixo para ver a configuração do app (endereço do servidor e identificador deste celular).</p>
+                  <Button variant="primary" className="w-full" icon={<Radio className="size-4" />} loading={busy} onClick={showConfig}>Mostrar a configuração do Traccar Client</Button>
+                </div>
+              )}
+              {!configId && <Notice tone="info" icon={<Smartphone className="size-4" />}>Deixe o <strong>rastreamento ligado no Traccar Client</strong>. Pode apagar a tela e guardar o celular. Não feche o app pela lista de apps abertos.</Notice>}
+              {!configId && !needsConfig && <details className="text-xs text-ink-3"><summary className="cursor-pointer">Configurar o Traccar Client de novo</summary><div className="mt-2">{traccarId ? traccarBox(traccarId, false) : <Button onClick={showConfig} loading={busy}>Mostrar a configuração</Button>}</div></details>}
             </>} />
           ) : (
             <div className="space-y-4">

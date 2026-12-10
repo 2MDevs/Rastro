@@ -308,6 +308,20 @@ fieldRouter.post('/points', h(async (req, res) => {
   return res.json({ received: points.length, ...r, dropped: points.length - kept.length, stop: !active });
 }));
 
+/**
+ * iPhone: mostra de novo a configuração do Traccar Client durante o percurso (a página recarregou,
+ * outro navegador, dados do Safari apagados). Gera um identificador novo para o aparelho deste acesso.
+ */
+fieldRouter.post('/traccar-config', h(async (req, res) => {
+  const p = await settle(await loadPass(req));
+  if (!isOpen(p)) throw new HttpError(409, 'O percurso já terminou. Digite seu nome e um código novo.');
+  if (p.platform !== 'TRACCAR_CLIENT' || !p.tracker_device_id) throw new HttpError(400, 'Este percurso não usa o Traccar Client.');
+  const identifier = newTrackerIdentifier();
+  await pool.query('UPDATE tracker_devices SET install_hash = $2, identifier_hint = $3 WHERE id = $1',
+    [p.tracker_device_id, sha256(identifier), identifierHint(identifier)]);
+  return res.json({ identifier });
+}));
+
 fieldRouter.post('/finish', h(async (req, res) => {
   const p = await settle(await loadPass(req));
   if (isOpen(p)) await endPass(p.id, 'Finalizado pelo divulgador');
