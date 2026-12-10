@@ -156,9 +156,9 @@ body {
 }
 
 /* Mapa longe (rede inteira): só os pinos das lojas, sem os nomes amontoados; a loja escolhida mantém o nome */
-.rs-map-far .rs-store-name { display: none; }
-.rs-map-far .rs-store-marker:hover .rs-store-name,
-.rs-map-far .rs-store-marker:focus-visible .rs-store-name { display: block; }
+.rs-name-hidden { visibility: hidden; }
+.rs-store-marker:hover .rs-name-hidden,
+.rs-store-marker:focus-visible .rs-name-hidden { visibility: visible; position: relative; z-index: 2; }
 
 /* ===================== Botões e toques (UX) =====================
    - Dedo precisa de alvo de pelo menos 44 px (Apple) / 48 dp (Google): em tela de toque, botões, campos
