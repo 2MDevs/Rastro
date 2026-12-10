@@ -131,7 +131,7 @@ export default function FranchisorMap() {
       )}
 
       {/* Botões do mapa (abaixo do zoom) */}
-      <div className="absolute right-3 top-[calc(4.5rem+env(safe-area-inset-top))] max-sm:top-[calc(9rem+env(safe-area-inset-top))] z-10 flex flex-col items-end gap-2 pointer-events-none">
+      <div className="absolute right-3 top-[calc(4.5rem+env(safe-area-inset-top))] max-sm:top-[5rem] z-10 flex flex-col items-end gap-2 pointer-events-none">
         {/* Filtragem do mapa: só o ícone; o nome abre ao passar o mouse. Ponto amarelo = filtro ligado */}
         <button type="button" onClick={() => navigate('/filtragem')} title="Filtragem do mapa" aria-label="Filtragem do mapa" className={cx(toolBtn, 'relative')}>
           <ListFilter className="size-4 shrink-0" /><Reveal>Filtragem</Reveal>

@@ -164,3 +164,10 @@ As notas de cada atualização aparecem dentro do sistema (Sistema › Artefatos
 - "Tentar de novo" das mensagens de erro virou um botão de verdade (era um link pequeno).
 - Código do divulgador: "Começar percurso" fica sempre ativo e, ao tocar, diz no campo o que falta (antes ficava apagado sem explicar).
 - Tela bloqueada: botão para ver o que digitou (evita gastar tentativas), "Esqueci a senha/PIN" que já abre a recuperação com o e-mail preenchido e "Sair" com área de toque maior.
+
+### Celular com cara de aplicativo (Painel Matriz)
+- No celular, a Matriz não usa mais janelas e abas: cada tela ocupa a tela inteira, como um aplicativo.
+- Embaixo ficam os atalhos mais usados (Mapa, Unidades, Campanhas, Relatórios) e o botão **Mais**, com todas as outras telas e a Administração.
+- Em cima ficam o nome da tela, a seta de voltar (nas telas de detalhe), o sino de avisos e o menu **⋮** com a conta: Segurança da conta, tema claro/escuro, voltar ao Painel Matriz (na visão de uma loja) e Sair.
+- O botão **voltar do celular** agora funciona: volta para a tela anterior, fecha o menu aberto e, a partir de qualquer atalho, volta para o mapa antes de sair.
+- No computador nada muda: continua a área de trabalho com janelas e abas.

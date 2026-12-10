@@ -14,6 +14,7 @@ import { onRealtimeStatus, realtimeConnected, useRealtime } from '../lib/events'
 import type { Capability } from '../lib/types';
 import { IconButton, Modal, Button, cx } from './ui';
 import { Desk } from './Desk';
+import { MobileShell } from './MobileShell';
 
 export interface NavItem {
   to: string; label: string; short?: string; icon: ReactNode; cap?: Capability; promoterOnly?: boolean; hideForPromoter?: boolean; hideInApp?: boolean;
@@ -189,10 +190,24 @@ function ThemeToggle() {
   );
 }
 
+/** Tela de celular (largura menor que 768 px), acompanhando giro e redimensionamento */
+function useSmallScreen() {
+  const q = '(max-width: 767px)';
+  const [m, setM] = useState(() => typeof window !== 'undefined' && window.matchMedia(q).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(q);
+    const on = () => setM(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  return m;
+}
+
 export function AppShell({ children }: { children: ReactNode }) {
   const { user, logout } = useAuth();
   const { main, admin, account, view, matrix } = useNav();
   const [menu, setMenu] = useState(false);
+  const small = useSmallScreen();
   const loc = useLocation();
   const navigate = useNavigate();
   useEffect(() => setMenu(false), [loc.pathname]);
@@ -252,6 +267,12 @@ export function AppShell({ children }: { children: ReactNode }) {
     </div>
   );
 
+  // Celular: cara de aplicativo (atalhos embaixo, menu em cima, voltar do celular funciona)
+  if (immersive && small) return (
+    <MobileShell items={main} admin={admin} account={account} scope={scope} tray={<UpdateBell />}>
+      {children}
+    </MobileShell>
+  );
   if (immersive) return (
     <Desk items={main} admin={admin} account={account} scope={scope} tray={<><ConnectionIndicator /><UpdateBell /><ThemeToggle /></>}>
       {children}
