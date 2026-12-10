@@ -213,6 +213,9 @@ export function MapView(props: MapViewProps) {
       if (raf) return;
       raf = requestAnimationFrame(() => {
         raf = 0;
+        // Pinos acompanham o zoom: metade do tamanho com o estado inteiro na tela, tamanho cheio a partir do zoom 12
+        const sc = Math.min(1, Math.max(0.5, 0.5 + (m.getZoom() - 7) * 0.1));
+        m.getContainer().style.setProperty('--rs-pin-scale', sc.toFixed(2));
         const nodes = [...m.getContainer().querySelectorAll<HTMLElement>('.rs-store-marker')];
         const pins = nodes.map((n) => n.firstElementChild?.firstElementChild?.getBoundingClientRect());
         const kept: DOMRect[] = [];
@@ -229,6 +232,7 @@ export function MapView(props: MapViewProps) {
     };
     declutterRef.current = declutter;
     m.on('move', declutter);
+    m.on('idle', declutter);
     m.once('load', declutter);
     m.on('moveend', () => {
       clearTimeout(saveTimer);
@@ -323,7 +327,7 @@ export function MapView(props: MapViewProps) {
       'circle-radius': ['interpolate', ['exponential', 2], ['zoom'],
         ...Array.from({ length: 11 }, (_, i) => [10 + i, ['min', ['*', ['coalesce', ['get', 'accuracyM'], 0], 0.01 * 2 ** i], 28]]).flat()] as unknown as number,
       'circle-color': MAP_COLORS.live, 'circle-opacity': 0.12 } });
-    m.addLayer({ id: 'live-dot', type: 'circle', source: 'rs-live', paint: { 'circle-radius': 7, 'circle-color': ['case', ['get', 'stale'], '#85827A', MAP_COLORS.live], 'circle-stroke-color': '#FFFFFF', 'circle-stroke-width': 2 } });
+    m.addLayer({ id: 'live-dot', type: 'circle', source: 'rs-live', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 7, 4, 12, 7], 'circle-color': ['case', ['get', 'stale'], '#85827A', MAP_COLORS.live], 'circle-stroke-color': '#FFFFFF', 'circle-stroke-width': 2 } });
     if (propsRef.current.liveLabels) m.addLayer({ id: 'live-label', type: 'symbol', source: 'rs-live', minzoom: 11,
       layout: { 'text-field': ['get', 'userName'], 'text-font': ['Noto Sans Regular'], 'text-size': 11, 'text-offset': [0, 1.3], 'text-anchor': 'top', 'text-allow-overlap': true },
       paint: { 'text-color': theme === 'dark' ? '#9DB8FF' : MAP_COLORS.live, 'text-halo-color': theme === 'dark' ? '#1D1D1B' : '#FFFFFF', 'text-halo-width': 1.5 } });
@@ -425,8 +429,8 @@ export function MapView(props: MapViewProps) {
         }
         entry.m.setLngLat([s.location.lng, s.location.lat]);
         entry.root.render(
-          <div className="flex flex-col items-center" style={{ transform: s.selected ? 'scale(1.15)' : undefined }}>
-            <div className="relative rounded-full bg-grafite p-1.5 border-2 border-amarelo shadow-lg">
+          <div className="flex flex-col items-center origin-bottom" style={{ transform: s.selected ? 'scale(1.15)' : undefined }}>
+            <div className="relative rounded-full bg-grafite p-1.5 border-2 border-amarelo shadow-lg" style={{ zoom: 'var(--rs-pin-scale, 1)' } as React.CSSProperties}>
               <Symbol size={22} />
               {!!s.live && <span className="absolute -top-1.5 -right-2 min-w-5 h-5 px-1 rounded-full bg-[#2563EB] text-white text-[10px] font-bold flex items-center justify-center border-2 border-white" title={`${s.live} em campo agora`}>{s.live}</span>}
             </div>
