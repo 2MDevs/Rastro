@@ -168,6 +168,7 @@ export function MapView(props: MapViewProps) {
   const [ready, setReady] = useState(0);
   const markers = useRef(new Map<string, { m: maplibregl.Marker; root: Root }>());
   const pickMarker = useRef<maplibregl.Marker | null>(null);
+  const declutterRef = useRef<() => void>(() => {});
   const drawRing = useRef<[number, number][]>([]);
   const propsRef = useRef(props);
   propsRef.current = props;
@@ -205,11 +206,30 @@ export function MapView(props: MapViewProps) {
       refreshExpiredTiles: false,
     });
     let saveTimer: number | undefined;
-    // Rede inteira na tela (zoom de estado): nomes das lojas se sobrepunham e viravam um borrão;
-    // longe, só os pinos aparecem (o nome vem ao passar o mouse ou ao aproximar)
-    const far = () => m.getContainer().classList.toggle('rs-map-far', m.getZoom() < 10.5);
-    m.on('zoom', far);
-    m.once('load', far);
+    // Nomes das lojas sempre visíveis, menos onde colidiriam com outro nome ou pino
+    // (aí o nome aparece ao passar o mouse ou ao aproximar o zoom)
+    let raf = 0;
+    const declutter = () => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        const nodes = [...m.getContainer().querySelectorAll<HTMLElement>('.rs-store-marker')];
+        const pins = nodes.map((n) => n.firstElementChild?.firstElementChild?.getBoundingClientRect());
+        const kept: DOMRect[] = [];
+        const hit = (a: DOMRect, b: DOMRect) => a.left < b.right + 2 && b.left < a.right + 2 && a.top < b.bottom + 1 && b.top < a.bottom + 1;
+        nodes.forEach((n, i) => {
+          const label = n.querySelector<HTMLElement>('.rs-store-name');
+          if (!label) return;
+          const r = label.getBoundingClientRect();
+          const clash = kept.some((k) => hit(r, k)) || pins.some((p, j) => j !== i && p && hit(r, p));
+          label.classList.toggle('rs-name-hidden', clash);
+          if (!clash) kept.push(r);
+        });
+      });
+    };
+    declutterRef.current = declutter;
+    m.on('move', declutter);
+    m.once('load', declutter);
     m.on('moveend', () => {
       clearTimeout(saveTimer);
       saveTimer = window.setTimeout(() => {
@@ -412,6 +432,7 @@ export function MapView(props: MapViewProps) {
         );
       }
     }
+    setTimeout(() => declutterRef.current());
     for (const [id, entry] of markers.current) {
       if (!wanted.has(id)) { entry.m.remove(); setTimeout(() => entry.root.unmount()); markers.current.delete(id); }
     }
