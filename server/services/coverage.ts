@@ -20,7 +20,16 @@ export async function trackParams(): Promise<TrackParams> {
 /** Para desenhar o percurso no mapa: aceita GPS um pouco menos preciso que o cálculo de cobertura */
 export async function displayTrackParams(): Promise<TrackParams> {
   const base = await trackParams();
-  return { ...base, maxAccuracyM: Math.max(base.maxAccuracyM, await getInt('TRACK_DISPLAY_MAX_ACCURACY_M')) };
+  // Deslocamento de ônibus/carro (ex.: ir de um bairro a outro) aparece como linha no mapa; a cobertura das
+  // ruas continua com os limites de quem anda a pé (trackParams), então esse trecho não conta como panfletado.
+  const speed = Math.max(base.maxSpeedKmh, await getInt('TRACK_DISPLAY_MAX_SPEED_KMH'));
+  return {
+    ...base,
+    maxAccuracyM: Math.max(base.maxAccuracyM, await getInt('TRACK_DISPLAY_MAX_ACCURACY_M')),
+    maxSpeedKmh: speed,
+    // a essa velocidade, até o intervalo máximo entre pontos (limitado a 2 km)
+    maxLinkMeters: Math.min(2000, Math.max(base.maxGapMeters, Math.round((speed / 3.6) * Math.min(base.maxGapSeconds, 60)))),
+  };
 }
 
 export async function coverageParams() {

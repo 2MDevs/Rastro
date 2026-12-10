@@ -47,6 +47,15 @@ describe('geo: percurso', () => {
     expect(t.distanceM).toBeGreaterThan(95);
     expect(t.distanceM).toBeLessThan(110);
   });
+  it('de ônibus/carro (~80 km/h) a linha fica ligada no desenho do mapa, mas não na cobertura', () => {
+    const pts = Array.from({ length: 10 }, (_, i) => pt(i, i * 0.0022, { dt: i * 10_000 })); // ~225 m a cada 10 s
+    const desenho = buildTrack(pts, { ...params, maxSpeedKmh: 130, maxLinkMeters: 2000 });
+    expect(desenho.segments).toHaveLength(1);
+    expect(desenho.segments[0]).toHaveLength(10);
+    expect(desenho.discarded.jumps).toBe(0);
+    const estrito = buildTrack(pts, params);
+    expect(estrito.discarded.jumps).toBeGreaterThan(0);
+  });
 });
 
 describe('geo: parado no lugar (GPS dançando)', () => {
