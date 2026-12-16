@@ -35,6 +35,7 @@ export function FieldCodesCard({ storeId }: { storeId: string }) {
   const [creating, setCreating] = useState(false);
   const [campaignId, setCampaignId] = useState('');
   const [hours, setHours] = useState(8);
+  const [kind, setKind] = useState<'FOOT' | 'SOUND_CAR'>('FOOT');
   const [busy, setBusy] = useState(false);
   const [created, setCreated] = useState<any>(null);
   useRealtime('tracking', () => data.reload(true), [storeId]);
@@ -47,7 +48,7 @@ export function FieldCodesCard({ storeId }: { storeId: string }) {
   async function create() {
     setBusy(true);
     try {
-      const r = await post('/api/field-codes', { campaignId: campaignId || d.campaigns[0]?.id, hours });
+      const r = await post('/api/field-codes', { campaignId: campaignId || d.campaigns[0]?.id, hours, promoterKind: kind });
       setCreated(r); setCreating(false); data.reload(true);
     } catch (err) { toast('error', err instanceof ApiError ? err.message : 'Não foi possível gerar o código.'); }
     finally { setBusy(false); }
@@ -84,7 +85,7 @@ export function FieldCodesCard({ storeId }: { storeId: string }) {
           {d.codes.map((c: any) => (
             <li key={c.id} className="px-5 py-3 flex items-center gap-3">
               <div className="font-semibold tabular tracking-widest text-lg text-ink">{c.code}</div>
-              <div className="flex-1 min-w-0 text-xs text-ink-3"><div className="truncate text-ink-2">{c.campaignName}</div>vale até {hm(c.expiresAt)} · {c.uses} uso(s)</div>
+              <div className="flex-1 min-w-0 text-xs text-ink-3"><div className="truncate text-ink-2">{c.campaignName}{c.promoterKind === 'SOUND_CAR' ? ' · Carro de som' : ' · A pé'}</div>vale até {hm(c.expiresAt)} · {c.uses} uso(s)</div>
               <Button variant="ghost" icon={<Share2 className="size-4" />} onClick={() => share(storeLinkText(d.store.name, link, c.code), toast)}>Enviar</Button>
               <button aria-label={`Cancelar código ${c.code}`} className="text-ink-3 hover:text-danger" onClick={() => revoke(c)}><X className="size-4" /></button>
             </li>
@@ -99,7 +100,7 @@ export function FieldCodesCard({ storeId }: { storeId: string }) {
               <li key={p.id} className="flex items-center gap-2 text-sm">
                 <div className="flex-1 min-w-0">
                   <div className="text-ink truncate">{p.promoterName} <Badge tone="info" className="ml-1">{p.platform === 'TRACCAR_CLIENT' ? 'iPhone' : 'Android'}</Badge></div>
-                  <div className="text-xs text-ink-3 truncate">{p.campaign.name} · {p.pointsCount} posições · última {p.lastPointReceivedAt ? relative(p.lastPointReceivedAt) : 'nenhuma'}{p.batteryPct != null ? ` · bateria ${Math.round(p.batteryPct)}%` : ''}</div>
+                  <div className="text-xs text-ink-3 truncate">{p.campaign.name}{p.promoterKind === 'SOUND_CAR' ? ' · carro de som' : ''} · {p.pointsCount} posições · última {p.lastPointReceivedAt ? relative(p.lastPointReceivedAt) : 'nenhuma'}{p.batteryPct != null ? ` · bateria ${Math.round(p.batteryPct)}%` : ''}</div>
                 </div>
                 <Button variant="ghost" icon={<Square className="size-4" />} onClick={() => end(p)}>Finalizar</Button>
               </li>
@@ -121,6 +122,12 @@ export function FieldCodesCard({ storeId }: { storeId: string }) {
               {d.campaigns.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </Select>
           </Field>
+          <Field label="Tipo de divulgação" hint="Fica gravado no percurso de quem usar o código.">
+            <Select value={kind} onChange={(e) => setKind(e.target.value as any)}>
+              <option value="FOOT">A pé, com panfletos</option>
+              <option value="SOUND_CAR">Carro de som</option>
+            </Select>
+          </Field>
           <Field label="Vale por" hint="Quando vence, o percurso é finalizado e o celular volta para a tela do código.">
             <Select value={String(hours)} onChange={(e) => setHours(Number(e.target.value))}>
               {d.hours.map((h: number) => <option key={h} value={h}>{h} hora{h > 1 ? 's' : ''}</option>)}
@@ -133,7 +140,7 @@ export function FieldCodesCard({ storeId }: { storeId: string }) {
         footer={<><Button variant="ghost" onClick={() => setCreated(null)}>Fechar</Button><Button variant="primary" icon={<Share2 className="size-4" />} onClick={() => share(storeLinkText(d.store.name, link, created.code), toast)}>Enviar pelo WhatsApp</Button></>}>
         {created && <div className="space-y-3 text-center">
           <div className="text-4xl font-semibold tabular tracking-[0.3em] text-ink">{created.code}</div>
-          <div className="text-sm text-ink-3">{created.campaignName} · vale até {hm(created.expiresAt)}</div>
+          <div className="text-sm text-ink-3">{created.campaignName} · {created.promoterKindLabel} · vale até {hm(created.expiresAt)}</div>
           <p className="text-xs text-ink-3">Mande o link da loja e o código para os divulgadores. Cada um digita o próprio nome; o mesmo código serve para a equipe toda.</p>
         </div>}
       </Modal>

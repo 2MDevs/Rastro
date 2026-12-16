@@ -10,7 +10,7 @@ import type { SessionInfo } from '../lib/types';
 import { MapView, MapFeature } from '../components/map/MapView';
 import { Legend } from '../components/map/LayerPanel';
 import { useToast } from '../components/toast';
-import { Badge, Button, Card, Checkbox, EmptyState, ErrorBox, Notice, PageHeader, Spinner, Stat, Table, Tabs, Td, Textarea, Modal, useConfirm } from '../components/ui';
+import { Badge, Button, Card, Checkbox, EmptyState, ErrorBox, Notice, PageHeader, Spinner, Stat, Table, Tabs, Td, Textarea, Modal, Select, useConfirm } from '../components/ui';
 import { CampaignForm, STATUS_TONE } from './Campaigns';
 
 const ACTION_LABEL: Record<string, string> = { DRAFT: 'Voltar para rascunho', PLANNED: 'Marcar como planejada', ACTIVE: 'Ativar', PAUSED: 'Pausar', FINISHED: 'Concluir', CANCELLED: 'Cancelar campanha' };
@@ -325,13 +325,14 @@ function ExternalTrackers({ campaignId, active }: { campaignId: string; active: 
   const confirm = useConfirm();
   const list = useLoad((s) => get<any[]>(`/api/tracking/external-trackers${qs({ campaignId })}`, s), [campaignId]);
   const [busy, setBusy] = useState<string | null>(null);
+  const [kind, setKind] = useState<'FOOT' | 'SOUND_CAR'>('FOOT');
   useRealtime('tracking', () => list.reload(true), [campaignId]);
   if (!list.data?.length) return null;
 
   async function start(t: any) {
-    if (!(await confirm.ask('Iniciar percurso', `Iniciar o percurso de ${t.userName} agora? As posições do Traccar Client passam a ser registradas nesta campanha até alguém finalizar. Confira com a pessoa se o rastreamento está ligado no app.`, 'Iniciar percurso'))) return;
+    if (!(await confirm.ask('Iniciar percurso', `Iniciar o percurso de ${t.userName} agora (${kind === 'SOUND_CAR' ? 'carro de som' : 'a pé, com panfletos'})? As posições do Traccar Client passam a ser registradas nesta campanha até alguém finalizar. Confira com a pessoa se o rastreamento está ligado no app.`, 'Iniciar percurso'))) return;
     setBusy(t.id);
-    try { await post('/api/tracking/sessions/start-for', { campaignId, trackerDeviceId: t.id }); toast('ok', 'Percurso iniciado.'); list.reload(true); }
+    try { await post('/api/tracking/sessions/start-for', { campaignId, trackerDeviceId: t.id, promoterKind: kind }); toast('ok', 'Percurso iniciado.'); list.reload(true); }
     catch (err) { toast('error', err instanceof ApiError ? err.message : 'Não foi possível iniciar.'); } finally { setBusy(null); }
   }
   async function finish(t: any) {
@@ -344,7 +345,9 @@ function ExternalTrackers({ campaignId, active }: { campaignId: string; active: 
   return (
     <div className="mb-4">
       {confirm.element}
-      <Card title={<span className="flex items-center gap-2"><Radio className="size-4" /> Traccar Client dos responsáveis</span>} padded={false}>
+      <Card title={<span className="flex items-center gap-2"><Radio className="size-4" /> Traccar Client dos responsáveis</span>} padded={false}
+        actions={<label className="flex items-center gap-2 text-xs text-ink-3">Tipo do percurso
+          <Select value={kind} onChange={(e) => setKind(e.target.value as any)}><option value="FOOT">A pé (panfletos)</option><option value="SOUND_CAR">Carro de som</option></Select></label>}>
         <Table head={['Responsável', 'Aparelho', 'Último contato', 'Bateria', '']}>
           {list.data.map((t) => (
             <tr key={t.id}>

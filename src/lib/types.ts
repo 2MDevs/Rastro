@@ -40,4 +40,5 @@ export interface SessionInfo {
   pointsCount: number; acceptedPoints: number; pendingPointsReported: number;
   lastPointCapturedAt: string | null; lastPointReceivedAt: string | null;
   lastPosition: { lat: number; lng: number; accuracyM: number | null } | null;
+  promoterKind?: 'FOOT' | 'SOUND_CAR'; promoterKindLabel?: string; avgSpeedKmh?: number | null; maxSpeedKmh?: number | null;
 }
