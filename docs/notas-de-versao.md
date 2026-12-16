@@ -177,3 +177,11 @@ As notas de cada atualização aparecem dentro do sistema (Sistema › Artefatos
 - O desenho do percurso no mapa liga os pontos de quem anda de ônibus ou carro (até 130 km/h, ajustável em Sistema › Cobertura: "Velocidade máxima para desenhar o percurso no mapa"). Antes, pontos acima de 60 km/h eram tratados como erro de sinal e o trecho virava pedacinhos.
 - A cobertura continua estrita: deslocamento de veículo não conta como rua panfletada.
 - O acesso do divulgador sem login vale até 24 horas depois do vencimento do código, para o app Android enviar os pontos guardados sem internet.
+
+## Tipo de divulgador, velocidade do percurso e ruas em sequência
+
+- **Tipo de divulgação**: a pé (panfletos) ou carro de som. A loja escolhe ao gerar o código (ou ao iniciar o percurso pelo Traccar Client) e o tipo fica gravado no percurso. A gestão pode corrigir na tela do percurso. O percurso do carro de som conta na cobertura das ruas com os limites de velocidade de carro.
+- **Velocidade do percurso**: média em movimento, máxima, tempo em movimento e parado, e o tempo em cada faixa (parado, até 10, 10 a 20, 20 a 30, 30 a 50 e acima de 50 km/h). O mapa pode colorir o percurso pela velocidade.
+- **Onde acelerou e onde desacelerou**: lista em ordem, com horário, velocidade média, distância e rua de cada mudança.
+- **Ruas em sequência**: Rua das Rosas → Rua das Flores → ..., com horário, distância e velocidade em cada rua (nomes do OpenStreetMap).
+- Tudo fica gravado no banco (tabelas `session_speed_runs` e `session_street_visits`, e o resumo em `tracking_sessions`) e pode ser baixado em CSV.

@@ -313,7 +313,8 @@ export function MapView(props: MapViewProps) {
       layout: { 'line-cap': 'round', 'line-join': 'round', 'line-sort-key': ['coalesce', ['get', 'passes'], 1] },
       // Mapa de calor: 1ª passagem amarelo, depois laranja, e quanto mais vezes, mais vermelho
       paint: {
-        'line-color': ['match', ['coalesce', ['get', 'passes'], 1], 1, PASS_COLORS[0], 2, PASS_COLORS[1], 3, PASS_COLORS[2], 4, PASS_COLORS[3], PASS_COLORS[4]],
+        // cor própria do trecho (ex.: percurso colorido pela velocidade) ou a das passagens
+        'line-color': ['coalesce', ['get', 'color'], ['match', ['coalesce', ['get', 'passes'], 1], 1, PASS_COLORS[0], 2, PASS_COLORS[1], 3, PASS_COLORS[2], 4, PASS_COLORS[3], PASS_COLORS[4]]],
         'line-width': ['interpolate', ['linear'], ['zoom'], 11, 2.5, 14, 5, 17, 9], 'line-opacity': 1,
       },
     });

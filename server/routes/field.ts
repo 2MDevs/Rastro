@@ -8,7 +8,8 @@ import { audit, writeAuditRaw } from '../audit';
 import { requireAuth, requireCapability, userOf, newId, sha256, randomToken, cookieOpts } from '../auth/core';
 import { assertStoreAccess, can, hasStoreAccess, storeLabel } from '../access';
 import { getInt } from '../settings';
-import { SESSION_SQL, sessionDto } from './tracking';
+import { SESSION_SQL, sessionDto, promoterKindSchema, PROMOTER_KIND_LABEL } from './tracking';
+import { scheduleSessionReport } from '../services/trackReport';
 import { insertSessionPoints } from '../services/pointIngest';
 import { scheduleCoverage } from '../services/coverage';
 import { broadcast } from '../services/realtime';
@@ -39,7 +40,7 @@ function passToken(req: Request): string | null {
 
 const PASS_SQL = `
   SELECT p.*, u.name AS promoter_name, s.name AS store_name, s.code AS store_code, c.name AS campaign_name,
-         t.status AS session_status, t.points_count, t.accepted_points, t.last_point_received_at, t.started_at,
+         t.status AS session_status, t.points_count, t.accepted_points, t.last_point_received_at, t.started_at, t.promoter_kind,
          d.kind AS device_kind, d.battery_pct, d.charging
     FROM field_passes p
     JOIN users u ON u.id = p.user_id
@@ -58,6 +59,7 @@ function passDto(p: any) {
     endedAt: p.ended_at, endReason: p.end_reason,
     pointsCount: p.accepted_points ?? 0, lastPointReceivedAt: p.last_point_received_at,
     batteryPct: p.battery_pct, charging: p.charging,
+    promoterKind: p.promoter_kind ?? 'FOOT',
   };
 }
 
@@ -82,6 +84,7 @@ export async function endPass(passId: string, reason: string, at: Date = new Dat
   });
   if (!ended?.session_id) return;
   scheduleCoverage(ended.campaign_id);
+  scheduleSessionReport(ended.session_id);
   const { rows } = await pool.query(`${SESSION_SQL} WHERE t.id = $1`, [ended.session_id]);
   if (rows[0]) {
     const dto = sessionDto(rows[0], await getInt('TRACKING_STALE_MINUTES'));
@@ -246,9 +249,9 @@ fieldRouter.post('/redeem', redeemLimiter, h(async (req, res) => {
   const scope = `${fc.store_name} (${fc.store_code})`;
   await tx(async (db) => {
     await db.query(
-      `INSERT INTO tracking_sessions (id, client_session_id, campaign_id, store_id, user_id, tracker_device_id, status, started_at)
-       VALUES ($1,$2,$3,$4,$5,$6,'IN_PROGRESS',$7)`,
-      [result.sessionId, `campo-${result.passId}`, fc.campaign_id, fc.store_id, result.promoter.id, result.device.id, startedAt]
+      `INSERT INTO tracking_sessions (id, client_session_id, campaign_id, store_id, user_id, tracker_device_id, status, started_at, promoter_kind)
+       VALUES ($1,$2,$3,$4,$5,$6,'IN_PROGRESS',$7,$8)`,
+      [result.sessionId, `campo-${result.passId}`, fc.campaign_id, fc.store_id, result.promoter.id, result.device.id, startedAt, fc.promoter_kind ?? 'FOOT']
     );
     await db.query(
       `INSERT INTO field_passes (id, token_hash, code_id, store_id, campaign_id, user_id, tracker_device_id, session_id, platform, expires_at)
@@ -339,6 +342,7 @@ function codeDto(r: any) {
     id: r.id, code: r.code, storeId: r.store_id, campaignId: r.campaign_id, campaignName: r.campaign_name,
     createdBy: r.created_by_name, createdAt: r.created_at, expiresAt: r.expires_at, revokedAt: r.revoked_at,
     active: !r.revoked_at && new Date(r.expires_at).getTime() > Date.now(), uses: Number(r.uses ?? 0),
+    promoterKind: r.promoter_kind ?? 'FOOT', promoterKindLabel: PROMOTER_KIND_LABEL[r.promoter_kind ?? 'FOOT'],
   };
 }
 
@@ -377,7 +381,11 @@ async function uniqueCode(): Promise<string> {
 fieldCodesRouter.post('/', h(async (req, res) => {
   const user = userOf(req);
   if (user.apiKey) throw new HttpError(403, 'Códigos de campo são gerados na plataforma.');
-  const body = parse(z.object({ campaignId: z.string(), hours: z.number().int().refine((n) => (CODE_HOURS as readonly number[]).includes(n), 'Escolha a validade.') }), req.body);
+  const body = parse(z.object({
+    campaignId: z.string(),
+    hours: z.number().int().refine((n) => (CODE_HOURS as readonly number[]).includes(n), 'Escolha a validade.'),
+    promoterKind: promoterKindSchema.default('FOOT'),
+  }), req.body);
   const { rows } = await pool.query('SELECT * FROM campaigns WHERE id = $1', [body.campaignId]);
   const c = rows[0];
   if (!c || !hasStoreAccess(user, c.store_id)) throw new HttpError(404, 'Campanha não encontrada.');
@@ -385,11 +393,11 @@ fieldCodesRouter.post('/', h(async (req, res) => {
   const code = await uniqueCode();
   const id = newId('cod');
   await pool.query(
-    `INSERT INTO field_codes (id, store_id, campaign_id, code, created_by, expires_at) VALUES ($1,$2,$3,$4,$5, NOW() + make_interval(hours => $6))`,
-    [id, c.store_id, c.id, code, user.id, body.hours]
+    `INSERT INTO field_codes (id, store_id, campaign_id, code, created_by, expires_at, promoter_kind) VALUES ($1,$2,$3,$4,$5, NOW() + make_interval(hours => $6), $7)`,
+    [id, c.store_id, c.id, code, user.id, body.hours, body.promoterKind]
   );
   await audit(req, { action: 'FIELD_CODE_CREATED', targetType: 'campaign', targetId: c.id, targetName: c.name, scope: await storeLabel(c.store_id),
-    details: `Código válido por ${body.hours} h.` });
+    details: `Código válido por ${body.hours} h. ${PROMOTER_KIND_LABEL[body.promoterKind]}.` });
   const { rows: r } = await pool.query(`SELECT fc.*, $2::text AS campaign_name, $3::text AS created_by_name, 0 AS uses FROM field_codes fc WHERE fc.id = $1`, [id, c.name, user.name]);
   return res.status(201).json(codeDto(r[0]));
 }));
