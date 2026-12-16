@@ -549,7 +549,8 @@ trackingRouter.get('/routes', requireCapability('tracking.view'), h(async (req, 
   const user = userOf(req);
   const params: unknown[] = [];
   const where = sessionFilters(user, req.query, params);
-  const { rows } = await pool.query(`${SESSION_SQL} WHERE ${where} ORDER BY t.started_at DESC LIMIT 200`, params);
+  // Sem período, os mapas mostram todos os percursos: até os 500 mais recentes
+  const { rows } = await pool.query(`${SESSION_SQL} WHERE ${where} ORDER BY t.started_at DESC LIMIT 500`, params);
   const tp = await displayTrackParams();
   const ids = rows.map((r) => r.id);
   const { rows: pts } = ids.length

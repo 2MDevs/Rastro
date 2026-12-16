@@ -9,7 +9,7 @@ import { area, dateTime, distance, duration, pct, relative } from '../lib/format
 import type { Area, Campaign, Poi, SessionInfo } from '../lib/types';
 import { MapView, MapFeature, LayerKey, Selection } from '../components/map/MapView';
 import { LayerPanel, Legend } from '../components/map/LayerPanel';
-import { useStores, PeriodFilter, defaultPeriod } from '../components/filters';
+import { useStores, PeriodFilter } from '../components/filters';
 import { Badge, Button, Checkbox, IconButton, Select, cx } from '../components/ui';
 
 const STORAGE_KEY = 'rastro-camadas';
@@ -25,7 +25,8 @@ export default function MapPage() {
   const [params] = useSearchParams();
   const [selectedStores, setSelectedStores] = useState<string[]>(() => (params.get('loja') ? [params.get('loja')!] : []));
   const [campaignId, setCampaignId] = useState('');
-  const [period, setPeriod] = useState(defaultPeriod());
+  // Mapa: abre com todos os percursos, de todas as datas (o período é opcional)
+  const [period, setPeriod] = useState({ from: '', to: '' });
   const [layers, setLayers] = useState(initialLayers);
   const [selection, setSelection] = useState<Selection | null>(null);
   // No celular o mapa abre limpo; o painel de camadas e filtros sobe de baixo quando a pessoa toca em "Camadas"
@@ -198,7 +199,7 @@ export default function MapPage() {
           </label>
           <div>
             <span className="block text-xs font-medium text-ink-2 mb-1.5">Período dos percursos</span>
-            <PeriodFilter value={period} onChange={setPeriod} />
+            <PeriodFilter value={period} onChange={setPeriod} allowAll />
           </div>
           {routes.data?.truncated && <p className="text-xs text-warn">Mostrando os 200 percursos mais recentes. Reduza o período para ver todos.</p>}
         </section>

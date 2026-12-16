@@ -53,7 +53,8 @@ export default function FranchisorMap() {
   const dash = useLoad((s) => get(`/api/reports/dashboard${qs({ from: period.from, to: period.to })}`, s), [period.from, period.to]);
   const live = useLoad((s) => get<SessionInfo[]>(`/api/tracking/live`, s), []);
   const areas = useLoad((s) => ((filter.areas || view) && !none ? get<Area[]>('/api/territory/areas', s) : Promise.resolve(null)), [filter.areas, none, view?.id]);
-  const routes = useLoad((s) => (filter.routes && !none && can('tracking.view') ? get(`/api/tracking/routes${qs({ storeIds: ids ?? undefined, from: period.from, to: period.to })}`, s) : Promise.resolve(null)), [filter.routes, idsKey, period.from, period.to]);
+  const routes = useLoad((s) => (filter.routes && !none && can('tracking.view') ? get(`/api/tracking/routes${qs({ storeIds: ids ?? undefined })}`, s) : Promise.resolve(null)), [filter.routes, idsKey]);
+  // Percursos: todos, de todas as datas (o período da barra vale só para os números)
   const streets = useLoad((s) => (filter.streets && !none ? get(`/api/campaigns/map/streets${qs({ storeIds: ids ?? undefined })}`, s) : Promise.resolve(null)), [filter.streets, idsKey]);
   useRealtime('tracking', (ev) => { live.reload(true); if (filter.routes && ev?.type === 'session') routes.reload(true); }, [filter.routes, idsKey]);
   useRealtime('data', (ev) => {
