@@ -14,6 +14,7 @@ import { broadcast } from '../services/realtime';
 import { emitWebhook } from '../services/webhooks';
 import { insertSessionPoints } from '../services/pointIngest';
 import { identifierHint, newTrackerIdentifier } from '../ingest/externalTrackers';
+import { ensureSessionReport, loadSessionReport, reportIsStale, scheduleSessionReport } from '../services/trackReport';
 
 /**
  * Rastreamento GPS.
@@ -31,6 +32,11 @@ export const SESSION_STATE_LABEL: Record<string, string> = {
   FINISHED: 'Concluída',
   INTERRUPTED: 'Interrompida',
 };
+
+/** Tipo de divulgação do percurso */
+export const PROMOTER_KINDS = ['FOOT', 'SOUND_CAR'] as const;
+export const PROMOTER_KIND_LABEL: Record<string, string> = { FOOT: 'A pé (panfletos)', SOUND_CAR: 'Carro de som' };
+export const promoterKindSchema = z.enum(PROMOTER_KINDS);
 
 export function sessionState(r: any, staleMinutes: number): keyof typeof SESSION_STATE_LABEL {
   if (r.status === 'IN_PROGRESS') {
@@ -61,6 +67,8 @@ export function sessionDto(r: any, stale: number) {
     pointsCount: r.points_count, acceptedPoints: r.accepted_points, pendingPointsReported: r.pending_points_reported,
     lastPointCapturedAt: r.last_point_captured_at, lastPointReceivedAt: r.last_point_received_at,
     lastPosition: r.last_lat === null ? null : { lat: r.last_lat, lng: r.last_lng, accuracyM: r.last_accuracy_m },
+    promoterKind: r.promoter_kind ?? 'FOOT', promoterKindLabel: PROMOTER_KIND_LABEL[r.promoter_kind ?? 'FOOT'],
+    avgSpeedKmh: r.avg_speed_kmh ?? null, maxSpeedKmh: r.max_speed_kmh ?? null,
   };
 }
 
@@ -182,6 +190,7 @@ trackingRouter.post('/sessions', h(async (req, res) => {
     campaignId: z.string(),
     trackerDeviceId: z.string(),
     startedAt: z.string().datetime({ offset: true }).optional(),
+    promoterKind: promoterKindSchema.optional(),
   }), req.body);
 
   // Repetição do mesmo pedido (internet instável): devolve a sessão já criada
@@ -221,21 +230,21 @@ trackingRouter.post('/sessions', h(async (req, res) => {
     const t = new Date(body.startedAt);
     if (t.getTime() <= Date.now() + 5 * 60_000 && t.getTime() >= Date.now() - 24 * 3600_000) startedAt = t;
   }
-  const dto = await createSession(req, { userId: user.id, clientSessionId: body.clientSessionId, campaign: c, device: d, scope, startedAt });
+  const dto = await createSession(req, { userId: user.id, clientSessionId: body.clientSessionId, campaign: c, device: d, scope, startedAt, promoterKind: body.promoterKind });
   return res.status(201).json(dto);
 }));
 
 /** Kinds de aparelho que mandam as posições sozinhos (sem a página do RASTRO aberta) */
 const EXTERNAL_KINDS = ['TRACCAR_CLIENT', 'GPS_DEVICE'];
 
-async function createSession(req: any, o: { userId: string; clientSessionId: string; campaign: any; device: any; scope: string; startedAt: Date; startedBy?: string }) {
+async function createSession(req: any, o: { userId: string; clientSessionId: string; campaign: any; device: any; scope: string; startedAt: Date; startedBy?: string; promoterKind?: string }) {
   const { campaign: c, device: d } = o;
   const id = newId('ses');
   await tx(async (db) => {
     await db.query(
-      `INSERT INTO tracking_sessions (id, client_session_id, campaign_id, store_id, user_id, tracker_device_id, status, started_at)
-       VALUES ($1,$2,$3,$4,$5,$6,'IN_PROGRESS',$7)`,
-      [id, o.clientSessionId, c.id, c.store_id, o.userId, d.id, o.startedAt]
+      `INSERT INTO tracking_sessions (id, client_session_id, campaign_id, store_id, user_id, tracker_device_id, status, started_at, promoter_kind)
+       VALUES ($1,$2,$3,$4,$5,$6,'IN_PROGRESS',$7,$8)`,
+      [id, o.clientSessionId, c.id, c.store_id, o.userId, d.id, o.startedAt, o.promoterKind ?? 'FOOT']
     );
     // Aparelho externo: "última comunicação" é só quando ele mesmo envia posições
     if (!EXTERNAL_KINDS.includes(d.kind)) await db.query('UPDATE tracker_devices SET last_seen_at = NOW(), last_ip = $2 WHERE id = $1', [d.id, clientIp(req)]);
@@ -256,7 +265,7 @@ async function createSession(req: any, o: { userId: string; clientSessionId: str
 trackingRouter.post('/sessions/start-for', requireCapability('campaigns.manage'), h(async (req, res) => {
   const user = userOf(req);
   if (user.apiKey) throw new HttpError(403, 'Use a plataforma para iniciar o percurso de outra pessoa.');
-  const body = parse(z.object({ campaignId: z.string(), trackerDeviceId: z.string() }), req.body);
+  const body = parse(z.object({ campaignId: z.string(), trackerDeviceId: z.string(), promoterKind: promoterKindSchema.optional() }), req.body);
   const { rows: dr } = await pool.query('SELECT * FROM tracker_devices WHERE id = $1', [body.trackerDeviceId]);
   const d = dr[0];
   if (!d || !EXTERNAL_KINDS.includes(d.kind) || !d.user_id) throw new HttpError(400, 'Escolha um aparelho Traccar Client ou rastreador vinculado a um divulgador.');
@@ -279,6 +288,7 @@ trackingRouter.post('/sessions/start-for', requireCapability('campaigns.manage')
   if (open.rows[0]) throw new HttpError(409, 'Esta pessoa já tem um percurso em andamento. Finalize-o antes de começar outro.', 'SESSION_OPEN');
   const dto = await createSession(req, {
     userId: d.user_id, clientSessionId: newId('csid'), campaign: c, device: d, scope, startedAt: new Date(), startedBy: user.auditName,
+    promoterKind: body.promoterKind,
   });
   return res.status(201).json(dto);
 }));
@@ -372,6 +382,7 @@ trackingRouter.post('/sessions/:id/finish', h(async (req, res) => {
       scope: await storeLabel(s.store_id, db), details: reasonText }, db);
   });
   scheduleCoverage(s.campaign_id);
+  scheduleSessionReport(s.id);
   const stale = await getInt('TRACKING_STALE_MINUTES');
   const { rows } = await pool.query(`${SESSION_SQL} WHERE t.id = $1`, [s.id]);
   const dto = sessionDto(rows[0], stale);
@@ -458,6 +469,55 @@ trackingRouter.get('/sessions/:id', h(async (req, res) => {
       params,
     },
   });
+}));
+
+/**
+ * Relatório do trecho: velocidade (onde acelerou e onde desacelerou) e ruas em sequência.
+ * Calculado e gravado no banco; recalcula quando chegam pontos novos.
+ */
+trackingRouter.get('/sessions/:id/report', h(async (req, res) => {
+  const user = userOf(req);
+  const r = await loadSession(user, req.params.id);
+  if (reportIsStale(r) || req.query.refresh === '1') {
+    try { await ensureSessionReport(r.id); }
+    catch (err: any) { console.error('[RELATÓRIO]', r.id, err?.message); if (!r.report_computed_at) throw new HttpError(503, 'Não foi possível montar o relatório agora. Tente de novo em alguns minutos.'); }
+  }
+  return res.json(await loadSessionReport(r.id));
+}));
+
+const hhmm = (iso: string) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'America/Sao_Paulo' });
+
+/** Relatório do trecho em CSV: ruas em sequência e trechos de velocidade */
+trackingRouter.get('/sessions/:id/report.csv', requireCapability('tracking.view'), h(async (req, res) => {
+  const user = userOf(req);
+  const r = await loadSession(user, req.params.id);
+  if (reportIsStale(r)) await ensureSessionReport(r.id).catch(() => {});
+  const rep = await loadSessionReport(r.id);
+  const what = req.query.type === 'speed' ? 'speed' : 'streets';
+  if (what === 'streets') {
+    return sendCsv(res, `ruas-${r.id}.csv`,
+      ['ordem', 'rua', 'tipo_via', 'inicio', 'fim', 'distancia_m', 'velocidade_media_kmh', 'velocidade_maxima_kmh'],
+      rep.streets.map((v) => [v.seq, v.name ?? 'Fora das ruas do mapa', v.highway ?? '', hhmm(v.startedAt), hhmm(v.endedAt), v.distanceM, v.avgKmh ?? '', v.maxKmh ?? '']));
+  }
+  return sendCsv(res, `velocidade-${r.id}.csv`,
+    ['ordem', 'faixa', 'mudanca', 'inicio', 'fim', 'rua', 'distancia_m', 'velocidade_media_kmh', 'velocidade_maxima_kmh', 'lat', 'lng'],
+    rep.speedRuns.map((x) => [x.seq, x.label, x.change === 'UP' ? 'acelerou' : x.change === 'DOWN' ? 'desacelerou' : '', hhmm(x.startedAt), hhmm(x.endedAt),
+      x.street ?? '', x.distanceM, x.avgKmh ?? '', x.maxKmh ?? '', x.coordinates[0][1], x.coordinates[0][0]]));
+}));
+
+/** A gestão corrige o tipo de divulgação de um percurso (a pé ou carro de som) */
+trackingRouter.patch('/sessions/:id/kind', requireCapability('campaigns.manage'), h(async (req, res) => {
+  const user = userOf(req);
+  const body = parse(z.object({ promoterKind: promoterKindSchema }), req.body);
+  const r = await loadSession(user, req.params.id);
+  if (r.promoter_kind !== body.promoterKind) {
+    await pool.query('UPDATE tracking_sessions SET promoter_kind = $2 WHERE id = $1', [r.id, body.promoterKind]);
+    await audit(req, { action: 'SESSION_KIND_CHANGED', targetType: 'session', targetId: r.id, targetName: `${r.user_name} — ${r.campaign_name}`,
+      scope: `${r.store_name} (${r.store_code})`, details: `${PROMOTER_KIND_LABEL[r.promoter_kind]} → ${PROMOTER_KIND_LABEL[body.promoterKind]}` });
+    scheduleCoverage(r.campaign_id);
+  }
+  const { rows } = await pool.query(`${SESSION_SQL} WHERE t.id = $1`, [r.id]);
+  return res.json(sessionDto(rows[0], await getInt('TRACKING_STALE_MINUTES')));
 }));
 
 /** Pontos brutos de uma sessão (para auditoria/reprocessamento), em CSV */

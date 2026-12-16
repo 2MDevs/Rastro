@@ -37,7 +37,7 @@ export default function Sessions() {
           <Table head={['Responsável', 'Campanha', 'Loja', 'Situação', 'Início', 'Fim', 'Pontos válidos', 'Último ponto']}>
             {list.data.map((s) => (
               <tr key={s.id} className="hover:bg-panel-2">
-                <Td><Link to={`/percursos/${s.id}`} className="font-medium text-ink hover:underline">{s.userName}</Link><div className="text-xs text-ink-3">{s.device?.name ?? '—'}</div></Td>
+                <Td><Link to={`/percursos/${s.id}`} className="font-medium text-ink hover:underline">{s.userName}</Link><div className="text-xs text-ink-3">{s.device?.name ?? '—'}{s.promoterKind === 'SOUND_CAR' ? ' · Carro de som' : ''}</div></Td>
                 <Td className="text-ink-2">{s.campaignName}</Td>
                 <Td className="text-ink-2">{s.storeName}</Td>
                 <Td><Badge tone={STATE_TONE[s.state]}>{s.stateLabel}</Badge></Td>

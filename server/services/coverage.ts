@@ -68,12 +68,14 @@ export async function computeCampaignCoverage(campaignId: string, computedBy: st
   const { rows: streets } = await pool.query(
     'SELECT id, name, geometry, length_m FROM planned_streets WHERE campaign_id = $1', [campaignId]
   );
-  const { rows: sessions } = await pool.query('SELECT id FROM tracking_sessions WHERE campaign_id = $1', [campaignId]);
+  const { rows: sessions } = await pool.query('SELECT id, promoter_kind FROM tracking_sessions WHERE campaign_id = $1', [campaignId]);
+  // Carro de som: anuncia andando na velocidade de carro, então o percurso dele conta na cobertura com os limites de veículo
+  const carParams = sessions.some((s) => s.promoter_kind === 'SOUND_CAR') ? { ...(await displayTrackParams()), maxAccuracyM: tp.maxAccuracyM } : tp;
 
   const segments: LngLat[][] = [];
   let validPoints = 0, totalPoints = 0, distanceM = 0;
   for (const s of sessions) {
-    const t = await refreshSessionStats(s.id, tp);
+    const t = await refreshSessionStats(s.id, s.promoter_kind === 'SOUND_CAR' ? carParams : tp);
     segments.push(...t.segments);
     validPoints += t.validPoints;
     totalPoints += t.totalPoints;

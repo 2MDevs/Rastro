@@ -182,6 +182,7 @@ export const ACTION_LABEL: Record<string, string> = {
   TRACKING_INTERRUPTED: 'Rastreamento interrompido',
   TRACKING_DENIED: 'Envio de GPS recusado',
   SESSION_VIEWED: 'Percurso consultado',
+  SESSION_KIND_CHANGED: 'Tipo de divulgação do percurso alterado',
   REPORT_EXPORTED: 'Relatório exportado',
   DEVICE_TRUSTED: 'Dispositivo confiável registrado',
   DEVICE_BLOCKED: 'Dispositivo bloqueado',

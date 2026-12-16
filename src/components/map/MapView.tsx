@@ -313,10 +313,17 @@ export function MapView(props: MapViewProps) {
       layout: { 'line-cap': 'round', 'line-join': 'round', 'line-sort-key': ['coalesce', ['get', 'passes'], 1] },
       // Mapa de calor: 1ª passagem amarelo, depois laranja, e quanto mais vezes, mais vermelho
       paint: {
-        'line-color': ['match', ['coalesce', ['get', 'passes'], 1], 1, PASS_COLORS[0], 2, PASS_COLORS[1], 3, PASS_COLORS[2], 4, PASS_COLORS[3], PASS_COLORS[4]],
+        // cor própria do trecho (ex.: percurso colorido pela velocidade) ou a das passagens
+        'line-color': ['coalesce', ['get', 'color'], ['match', ['coalesce', ['get', 'passes'], 1], 1, PASS_COLORS[0], 2, PASS_COLORS[1], 3, PASS_COLORS[2], 4, PASS_COLORS[3], PASS_COLORS[4]]],
         'line-width': ['interpolate', ['linear'], ['zoom'], 11, 2.5, 14, 5, 17, 9], 'line-opacity': 1,
       },
     });
+    // Velocidade no percurso: pontinhos separando cada trecho de velocidade e a velocidade escrita no meio de cada trecho
+    m.addLayer({ id: 'routes-speed-dot', type: 'circle', source: 'rs-routes', filter: ['==', ['get', 'mark'], 'speedDot'],
+      paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 2.5, 16, 4.5], 'circle-color': '#1D1D1B', 'circle-stroke-color': '#FFFFFF', 'circle-stroke-width': 1.5 } });
+    m.addLayer({ id: 'routes-speed-text', type: 'symbol', source: 'rs-routes', filter: ['==', ['get', 'mark'], 'speedText'],
+      layout: { 'text-field': ['get', 'speedLabel'], 'text-font': ['Noto Sans Regular'], 'text-size': 12, 'text-anchor': 'center', 'text-allow-overlap': false },
+      paint: { 'text-color': '#1D1D1B', 'text-halo-color': '#FACC15', 'text-halo-width': 2.5 } });
     m.addLayer({ id: 'pois-circle', type: 'circle', source: 'rs-pois', paint: { 'circle-radius': 6, 'circle-color': MAP_COLORS.poi, 'circle-stroke-color': '#FFFFFF', 'circle-stroke-width': 1.5 } });
     m.addLayer({ id: 'pois-label', type: 'symbol', source: 'rs-pois', minzoom: 14,
       layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Regular'], 'text-size': 11, 'text-offset': [0, 1.2], 'text-anchor': 'top' },
@@ -343,6 +350,17 @@ export function MapView(props: MapViewProps) {
       m.on('mouseenter', id, () => { if (!propsRef.current.drawing && !propsRef.current.picking) m.getCanvas().style.cursor = 'pointer'; });
       m.on('mouseleave', id, () => { if (!propsRef.current.drawing && !propsRef.current.picking) m.getCanvas().style.cursor = ''; });
     }
+    // Passar o mouse num trecho com dica (rua, tipo de via e velocidade) mostra a dica ao lado
+    const tip = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 12, className: 'rs-route-tip' });
+    m.on('mousemove', 'routes-line', (e) => {
+      const t = e.features?.[0]?.properties?.tip;
+      if (!t) { tip.remove(); return; }
+      const el = document.createElement('div');
+      el.style.whiteSpace = 'pre-line'; el.style.fontSize = '12px';
+      el.textContent = String(t);
+      tip.setLngLat(e.lngLat).setDOMContent(el).addTo(m);
+    });
+    m.on('mouseleave', 'routes-line', () => tip.remove());
     m.on('click', (e) => {
       const p = propsRef.current;
       if (p.picking) { p.onPick?.({ lat: e.lngLat.lat, lng: e.lngLat.lng }); return; }
