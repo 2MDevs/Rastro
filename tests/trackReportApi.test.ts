@@ -55,6 +55,7 @@ describe('carro de som: tipo, velocidade e ruas', () => {
     expect(rep.body.status).toBe('OK');
     expect(rep.body.streets.map((x: any) => x.name)).toEqual(['Avenida São Bernardo']);
     expect(rep.body.speedRuns[0].band).toBe('30_50');
+    expect(rep.body.pieces[0]).toMatchObject({ street: 'Avenida São Bernardo', highwayLabel: 'Avenida principal', band: '30_50' });
     expect(rep.body.avgSpeedKmh).toBeGreaterThan(35);
     expect(rep.body.avgSpeedKmh).toBeLessThan(45);
 

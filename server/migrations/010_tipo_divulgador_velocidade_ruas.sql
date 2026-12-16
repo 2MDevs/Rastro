@@ -52,3 +52,19 @@ CREATE TABLE IF NOT EXISTS session_speed_runs (
   geometry        JSONB NOT NULL,   -- linha do trecho [[lng,lat],...]
   PRIMARY KEY (session_id, seq)
 );
+
+-- Pedaços do percurso com a mesma rua e a mesma faixa de velocidade (para o mapa: velocidade em cada rua)
+CREATE TABLE IF NOT EXISTS session_track_pieces (
+  session_id      TEXT NOT NULL REFERENCES tracking_sessions(id) ON DELETE CASCADE,
+  seq             INT NOT NULL,
+  street_name     TEXT,
+  highway         TEXT,
+  band            TEXT NOT NULL,
+  started_at      TIMESTAMPTZ NOT NULL,
+  ended_at        TIMESTAMPTZ NOT NULL,
+  distance_m      REAL NOT NULL,
+  avg_speed_kmh   REAL,
+  max_speed_kmh   REAL,
+  geometry        JSONB NOT NULL,
+  PRIMARY KEY (session_id, seq)
+);

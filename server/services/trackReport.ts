@@ -118,6 +118,14 @@ export function speedRuns(edges: Edge[]): SpeedRun[] {
   return out;
 }
 
+/** Nome do tipo de via, para o mapa e o relatório */
+export const HIGHWAY_LABEL: Record<string, string> = {
+  motorway: 'Rodovia / via expressa', motorway_link: 'Acesso de rodovia', trunk: 'Rodovia', trunk_link: 'Acesso de rodovia',
+  primary: 'Avenida principal', primary_link: 'Acesso de avenida', secondary: 'Via arterial', secondary_link: 'Acesso de via arterial',
+  tertiary: 'Via coletora', tertiary_link: 'Acesso de via coletora', unclassified: 'Via local', residential: 'Rua residencial',
+  living_street: 'Rua de pedestres e moradores', pedestrian: 'Calçadão', service: 'Via de serviço', road: 'Via',
+};
+
 // ------------------------------------------------------------------ ruas
 export interface StreetWay { id: number; name: string | null; highway: string; coordinates: LngLat[] }
 
@@ -233,6 +241,31 @@ export function streetVisits(segments: LngLat[][], times: number[][], edges: Edg
   });
 }
 
+export interface TrackPiece { street: string | null; highway: string | null; band: SpeedBand; startedAt: number; endedAt: number; distanceM: number; avgKmh: number; maxKmh: number; coordinates: LngLat[] }
+
+/** Pedaços do percurso com a mesma rua e a mesma faixa de velocidade, para mostrar no mapa a velocidade em cada rua */
+export function trackPieces(edges: Edge[], runs: SpeedRun[], visits: StreetVisit[]): TrackPiece[] {
+  const runOf = (e: Edge) => { const i = runs.findIndex((r) => e.t0 >= r.startedAt && e.t1 <= r.endedAt); return i < 0 ? 0 : i; };
+  const visitOf = (e: Edge) => { let k = -1; visits.forEach((v, i) => { if (v.startedAt <= e.t0) k = i; }); return k; };
+  const out: (TrackPiece & { key: string; seg: number })[] = [];
+  for (const e of edges) {
+    const ri = runOf(e), vi = visitOf(e);
+    const key = `${ri}|${vi}`;
+    const last = out[out.length - 1];
+    if (last && last.key === key && last.seg === e.seg) {
+      last.coordinates.push(e.b); last.endedAt = e.t1; last.distanceM += e.dist; last.maxKmh = Math.max(last.maxKmh, e.kmh);
+    } else {
+      const v = visits[vi];
+      out.push({ key, seg: e.seg, street: v?.name ?? null, highway: v?.highway ?? null, band: runs[ri]?.band ?? bandOf(e.kmh),
+        startedAt: e.t0, endedAt: e.t1, distanceM: e.dist, avgKmh: 0, maxKmh: e.kmh, coordinates: [e.a, e.b] });
+    }
+  }
+  return out.map(({ key: _k, seg: _s, ...p }) => {
+    const dt = (p.endedAt - p.startedAt) / 1000;
+    return { ...p, avgKmh: dt > 0 ? (p.distanceM / dt) * 3.6 : 0 };
+  });
+}
+
 /** Ruas do OpenStreetMap a até ~40 m do percurso (consulta ao Overpass) */
 export async function fetchStreetsAlong(segments: LngLat[][]): Promise<StreetWay[]> {
   const url = await getValue('OVERPASS_URL');
@@ -275,7 +308,8 @@ export interface SessionReport {
   avgSpeedKmh: number | null; maxSpeedKmh: number | null; movingSeconds: number; stoppedSeconds: number;
   bands: { band: SpeedBand; label: string; seconds: number; distanceM: number }[];
   speedRuns: { seq: number; band: SpeedBand; label: string; change: 'UP' | 'DOWN' | null; startedAt: string; endedAt: string; distanceM: number; avgKmh: number; maxKmh: number; street: string | null; coordinates: LngLat[] }[];
-  streets: { seq: number; name: string | null; highway: string | null; startedAt: string; endedAt: string; distanceM: number; avgKmh: number; maxKmh: number; from: LngLat; to: LngLat }[];
+  pieces: { seq: number; street: string | null; highway: string | null; highwayLabel: string | null; band: SpeedBand; label: string; startedAt: string; endedAt: string; distanceM: number; avgKmh: number; maxKmh: number; coordinates: LngLat[] }[];
+  streets: { seq: number; name: string | null; highway: string | null; highwayLabel: string | null; startedAt: string; endedAt: string; distanceM: number; avgKmh: number; maxKmh: number; from: LngLat; to: LngLat }[];
 }
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
@@ -293,6 +327,7 @@ export async function computeSessionReport(sessionId: string): Promise<void> {
   const index = ways && edges.length ? new StreetIndex(ways, edges[0].a) : null;
   const runs = speedRuns(edges);
   const visits = edges.length ? streetVisits(track.segments, track.times, edges, index) : [];
+  const pieces = trackPieces(edges, runs, visits);
   const moving = edges.filter((e) => bandOf(e.kmh) !== 'STOPPED');
   const movingS = moving.reduce((s, e) => s + (e.t1 - e.t0) / 1000, 0);
   const stoppedS = edges.reduce((s, e) => s + (e.t1 - e.t0) / 1000, 0) - movingS;
@@ -304,6 +339,14 @@ export async function computeSessionReport(sessionId: string): Promise<void> {
   await tx(async (db) => {
     await db.query('DELETE FROM session_speed_runs WHERE session_id = $1', [sessionId]);
     await db.query('DELETE FROM session_street_visits WHERE session_id = $1', [sessionId]);
+    await db.query('DELETE FROM session_track_pieces WHERE session_id = $1', [sessionId]);
+    for (const [i, p] of pieces.entries()) {
+      await db.query(
+        `INSERT INTO session_track_pieces (session_id, seq, street_name, highway, band, started_at, ended_at, distance_m, avg_speed_kmh, max_speed_kmh, geometry)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+        [sessionId, i + 1, p.street, p.highway, p.band, new Date(p.startedAt), new Date(p.endedAt), r1(p.distanceM), r1(p.avgKmh), r1(p.maxKmh), JSON.stringify(p.coordinates)]
+      );
+    }
     for (const [i, r] of runs.entries()) {
       await db.query(
         `INSERT INTO session_speed_runs (session_id, seq, band, change, started_at, ended_at, distance_m, avg_speed_kmh, max_speed_kmh, street_name, start_lat, start_lng, geometry)
@@ -358,6 +401,7 @@ export async function loadSessionReport(sessionId: string): Promise<SessionRepor
   const { rows: s } = await pool.query('SELECT * FROM tracking_sessions WHERE id = $1', [sessionId]);
   const { rows: runs } = await pool.query('SELECT * FROM session_speed_runs WHERE session_id = $1 ORDER BY seq', [sessionId]);
   const { rows: visits } = await pool.query('SELECT * FROM session_street_visits WHERE session_id = $1 ORDER BY seq', [sessionId]);
+  const { rows: pieces } = await pool.query('SELECT * FROM session_track_pieces WHERE session_id = $1 ORDER BY seq', [sessionId]);
   const iso = (d: any) => new Date(d).toISOString();
   const bands = SPEED_BANDS.map((b) => {
     const rs = runs.filter((r) => r.band === b.key);
@@ -374,8 +418,13 @@ export async function loadSessionReport(sessionId: string): Promise<SessionRepor
       startedAt: iso(r.started_at), endedAt: iso(r.ended_at), distanceM: Math.round(r.distance_m), avgKmh: r.avg_speed_kmh, maxKmh: r.max_speed_kmh,
       street: r.street_name, coordinates: r.geometry,
     })),
+    pieces: pieces.map((p) => ({
+      seq: p.seq, street: p.street_name, highway: p.highway, highwayLabel: p.highway ? HIGHWAY_LABEL[p.highway] ?? null : null,
+      band: p.band, label: SPEED_BANDS.find((b) => b.key === p.band)?.label ?? p.band,
+      startedAt: iso(p.started_at), endedAt: iso(p.ended_at), distanceM: Math.round(p.distance_m), avgKmh: p.avg_speed_kmh, maxKmh: p.max_speed_kmh, coordinates: p.geometry,
+    })),
     streets: visits.map((v) => ({
-      seq: v.seq, name: v.street_name, highway: v.highway, startedAt: iso(v.started_at), endedAt: iso(v.ended_at),
+      seq: v.seq, name: v.street_name, highway: v.highway, highwayLabel: v.highway ? HIGHWAY_LABEL[v.highway] ?? null : null, startedAt: iso(v.started_at), endedAt: iso(v.ended_at),
       distanceM: Math.round(v.distance_m), avgKmh: v.avg_speed_kmh, maxKmh: v.max_speed_kmh, from: [v.start_lng, v.start_lat], to: [v.end_lng, v.end_lat],
     })),
   };

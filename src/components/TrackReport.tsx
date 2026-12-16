@@ -87,7 +87,7 @@ export function TrackReportCard({ sessionId, report, error, onRetry, canExport }
                   <span className="tabular text-xs text-ink-3 w-6 shrink-0">{v.seq}.</span>
                   <span className="flex-1 min-w-0">
                     <span className={v.name ? 'text-ink' : 'text-ink-3 italic'}>{v.name ?? 'Fora das ruas do mapa'}</span>
-                    <span className="block text-xs text-ink-3">{hm(v.startedAt)} → {hm(v.endedAt)} · {distance(v.distanceM)} · {kmh(v.avgKmh)} em média{v.maxKmh ? `, máx. ${kmh(v.maxKmh)}` : ''}</span>
+                    <span className="block text-xs text-ink-3">{v.highwayLabel ? `${v.highwayLabel} · ` : ''}{hm(v.startedAt)} → {hm(v.endedAt)} · {distance(v.distanceM)} · {kmh(v.avgKmh)} em média{v.maxKmh ? `, máx. ${kmh(v.maxKmh)}` : ''}</span>
                   </span>
                 </li>
               ))}

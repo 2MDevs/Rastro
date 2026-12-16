@@ -21,7 +21,9 @@ export default function SessionDetail() {
   const s = useLoad((sig) => get(`/api/tracking/sessions/${id}`, sig), [id]);
   const streets = useLoad((sig) => s.data ? get(`/api/campaigns/map/streets${qs({ campaignId: s.data.campaignId })}`, sig) : Promise.resolve({ features: [] }), [s.data?.campaignId]);
   const report = useLoad((sig) => get(`/api/tracking/sessions/${id}/report`, sig), [id]);
-  const [bySpeed, setBySpeed] = useState(false);
+  const [bySpeedPref, setBySpeed] = useState<boolean | null>(null);
+  // carro de som já abre com o percurso colorido pela velocidade
+  const bySpeed = bySpeedPref ?? s.data?.promoterKind === 'SOUND_CAR';
   const [fitKey] = useState(() => Date.now());
   useRealtime('tracking', (ev) => { if (ev?.sessionId === id || ev?.session?.id === id) { s.reload(true); report.reload(true); } }, [id]);
 
@@ -31,10 +33,15 @@ export default function SessionDetail() {
     const props = { sessionId: d.id, userName: d.userName, campaignName: d.campaignName, storeName: d.storeName, startedAt: d.startedAt, finishedAt: d.finishedAt, distanceM: d.track.distanceM };
     const est = (d.track.estimated ?? []) as { coordinates: [number, number][] }[];
     const levels = (d.track.passes ?? []) as { passes: number; lines: [number, number][][] }[];
-    const runs = (report.data?.speedRuns ?? []) as any[];
-    if (bySpeed && runs.length) {
+    const pieces = (report.data?.pieces ?? []) as any[];
+    if (bySpeed && pieces.length) {
+      const hm = (iso: string) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
       return [
-        ...runs.map((r) => ({ type: 'Feature' as const, geometry: { type: 'LineString', coordinates: r.coordinates }, properties: { ...props, color: SPEED_COLORS[r.band], speed: r.label } })),
+        ...pieces.map((r) => ({ type: 'Feature' as const, geometry: { type: 'LineString', coordinates: r.coordinates }, properties: {
+          ...props, color: SPEED_COLORS[r.band],
+          speedLabel: r.band === 'STOPPED' ? 'parado' : `${Math.round(r.avgKmh)} km/h`,
+          tip: `${r.street ?? 'Fora das ruas do mapa'}${r.highwayLabel ? ` (${r.highwayLabel})` : ''}\n${r.band === 'STOPPED' ? 'Parado' : `${Math.round(r.avgKmh)} km/h em média, máx. ${Math.round(r.maxKmh)} km/h`}\n${hm(r.startedAt)} → ${hm(r.endedAt)} · ${r.distanceM} m`,
+        } })),
         ...(est.length ? [{ type: 'Feature' as const, geometry: { type: 'MultiLineString', coordinates: est.map((e) => e.coordinates) }, properties: { ...props, estimated: true } }] : []),
       ];
     }
@@ -96,7 +103,7 @@ export default function SessionDetail() {
       <div className="grid xl:grid-cols-[1fr_320px] gap-5">
         <Card padded={false} className="overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 border-b border-line">
-            <label className="inline-flex items-center gap-2 text-sm text-ink-2"><input type="checkbox" checked={bySpeed} onChange={(e) => setBySpeed(e.target.checked)} disabled={!report.data?.speedRuns?.length} /> Colorir pela velocidade</label>
+            <label className="inline-flex items-center gap-2 text-sm text-ink-2"><input type="checkbox" checked={bySpeed} onChange={(e) => setBySpeed(e.target.checked)} disabled={!report.data?.pieces?.length} /> Colorir pela velocidade</label>
             {bySpeed && <SpeedLegend />}
           </div>
           <MapView className="h-[55dvh] min-h-[320px] sm:h-[520px]" routes={route} live={live} streets={streets.data?.features ?? []} fitKey={`${fitKey}-${route.length}`} visible={{ stores: false, areas: false, pois: false }} />
