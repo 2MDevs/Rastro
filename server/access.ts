@@ -5,10 +5,11 @@ import { HttpError, forbidden } from './http';
  * Perfis e permissões do RASTRO. Tudo é conferido no servidor, em cada rota.
  *
  * Painel Matriz (enxergam todas as lojas): Desenvolvedor, Administrador, Diretor, Coordenador.
+ * Franqueado: mesma área de trabalho da Matriz (mapa, janelas), mas só com as lojas vinculadas a ele.
  * Loja (enxergam só as lojas vinculadas a eles): Gerente de loja, Divulgador.
  */
 
-export const ROLES = ['DEVELOPER', 'ADMIN', 'DIRECTOR', 'FRANCHISE_MANAGER', 'COORDINATOR', 'STORE_MANAGER', 'PROMOTER'] as const;
+export const ROLES = ['DEVELOPER', 'ADMIN', 'DIRECTOR', 'FRANCHISE_MANAGER', 'COORDINATOR', 'FRANCHISEE', 'STORE_MANAGER', 'PROMOTER'] as const;
 export type Role = (typeof ROLES)[number];
 
 export const ROLE_LABEL: Record<Role, string> = {
@@ -17,6 +18,7 @@ export const ROLE_LABEL: Record<Role, string> = {
   DIRECTOR: 'Diretor',
   FRANCHISE_MANAGER: 'Gestor da franquia',
   COORDINATOR: 'Coordenador',
+  FRANCHISEE: 'Franqueado',
   STORE_MANAGER: 'Gerente de loja',
   PROMOTER: 'Divulgador',
 };
@@ -25,6 +27,7 @@ export const MATRIX_ROLES: Role[] = ['DEVELOPER', 'ADMIN', 'DIRECTOR', 'FRANCHIS
 
 export type Capability =
   | 'matrix.view'          // Painel Matriz, todas as lojas
+  | 'network.view'         // área de trabalho da Matriz (mapa das lojas + janelas), no escopo de lojas da pessoa
   | 'stores.manage'        // criar/alterar lojas
   | 'stores.locate'        // registrar a localização da loja (GPS dentro da loja)
   | 'territory.manage'     // territórios, pontos de interesse
@@ -42,25 +45,28 @@ export type Capability =
 
 const CAPS: Record<Role, Capability[]> = {
   DEVELOPER: [
-    'matrix.view', 'stores.manage', 'stores.locate', 'territory.manage', 'campaigns.manage', 'tracking.view', 'reports.view',
+    'matrix.view', 'network.view', 'stores.manage', 'stores.locate', 'territory.manage', 'campaigns.manage', 'tracking.view', 'reports.view',
     'users.manage', 'people.manage', 'devices.manage', 'audit.view', 'system.view', 'apikeys.manage', 'integration.manage',
     'infra.destructive',
   ],
   ADMIN: [
-    'matrix.view', 'stores.manage', 'stores.locate', 'territory.manage', 'campaigns.manage', 'tracking.view', 'reports.view',
+    'matrix.view', 'network.view', 'stores.manage', 'stores.locate', 'territory.manage', 'campaigns.manage', 'tracking.view', 'reports.view',
     'users.manage', 'people.manage', 'devices.manage', 'audit.view', 'system.view', 'apikeys.manage',
   ],
   // Diretor e Gestor da franquia: todas as lojas e percursos, sem a área de Administração.
   // Cadastram só gerente e divulgadores, pelo Painel da loja.
   DIRECTOR: [
-    'matrix.view', 'stores.manage', 'stores.locate', 'territory.manage', 'campaigns.manage', 'tracking.view', 'reports.view',
+    'matrix.view', 'network.view', 'stores.manage', 'stores.locate', 'territory.manage', 'campaigns.manage', 'tracking.view', 'reports.view',
     'people.manage',
   ],
   FRANCHISE_MANAGER: [
-    'matrix.view', 'stores.manage', 'stores.locate', 'territory.manage', 'campaigns.manage', 'tracking.view', 'reports.view',
+    'matrix.view', 'network.view', 'stores.manage', 'stores.locate', 'territory.manage', 'campaigns.manage', 'tracking.view', 'reports.view',
     'people.manage',
   ],
-  COORDINATOR: ['matrix.view', 'territory.manage', 'campaigns.manage', 'tracking.view', 'reports.view'],
+  COORDINATOR: ['matrix.view', 'network.view', 'territory.manage', 'campaigns.manage', 'tracking.view', 'reports.view'],
+  // Franqueado: tudo o que a Matriz faz, mas só nas lojas dele (não cadastra lojas nem vê a Administração).
+  // Cadastra e vincula gerente e divulgadores das próprias lojas.
+  FRANCHISEE: ['network.view', 'stores.locate', 'territory.manage', 'campaigns.manage', 'tracking.view', 'reports.view', 'people.manage'],
   STORE_MANAGER: ['stores.locate', 'territory.manage', 'campaigns.manage', 'tracking.view', 'reports.view'],
   PROMOTER: [],
 };
@@ -76,9 +82,11 @@ export function capabilitiesOf(role: Role): Capability[] {
 /** Quais perfis cada perfil pode criar/editar (ninguém cria alguém acima de si) */
 export function assignableRoles(role: Role): Role[] {
   if (role === 'DEVELOPER') return [...ROLES];
-  if (role === 'ADMIN') return ['ADMIN', 'DIRECTOR', 'FRANCHISE_MANAGER', 'COORDINATOR', 'STORE_MANAGER', 'PROMOTER'];
+  if (role === 'ADMIN') return ['ADMIN', 'DIRECTOR', 'FRANCHISE_MANAGER', 'COORDINATOR', 'FRANCHISEE', 'STORE_MANAGER', 'PROMOTER'];
   // Diretor e Gestor: só as pessoas das lojas (nunca alteram nem bloqueiam Administrador, Diretor ou Gestor)
   if (role === 'DIRECTOR' || role === 'FRANCHISE_MANAGER') return ['STORE_MANAGER', 'PROMOTER'];
+  // Franqueado: só as pessoas das próprias lojas
+  if (role === 'FRANCHISEE') return ['STORE_MANAGER', 'PROMOTER'];
   return [];
 }
 

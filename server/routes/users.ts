@@ -5,7 +5,7 @@ import { h, HttpError, parse } from '../http';
 import { audit } from '../audit';
 import { requireAuth, userOf, newId, revokeUserSessions } from '../auth/core';
 import { createPasswordLink } from '../auth/routes';
-import { assignableRoles, can, isDeveloperEmail, MATRIX_ROLES, ROLE_LABEL, ROLES, Role } from '../access';
+import { assignableRoles, can, isDeveloperEmail, MATRIX_ROLES, ROLE_LABEL, ROLES, Role, SessionUser } from '../access';
 import { dropUserStreams } from '../services/realtime';
 
 export const usersRouter = Router();
@@ -16,6 +16,19 @@ usersRouter.use(requireAuth(), (req, _res, next) => {
   if (can(u.role, 'users.manage') || can(u.role, 'people.manage')) return next();
   next(new HttpError(403, 'Você não tem permissão para esta área.', 'FORBIDDEN'));
 });
+
+/** Franqueado (escopo de lojas): só mexe nas pessoas e nas lojas dele */
+const scopeOf = (actor: SessionUser) => (actor.storeScope === 'ALL' ? null : actor.storeScope);
+function assertStoresInScope(actor: SessionUser, storeIds: string[]) {
+  const s = scopeOf(actor);
+  if (s && storeIds.some((id) => !s.includes(id))) throw new HttpError(403, 'Você só pode vincular pessoas às suas lojas.');
+}
+async function assertTargetInScope(actor: SessionUser, targetId: string) {
+  const s = scopeOf(actor);
+  if (!s) return;
+  const { rows } = await pool.query('SELECT 1 FROM user_store_access WHERE user_id = $1 AND store_id = ANY($2::text[]) LIMIT 1', [targetId, s]);
+  if (!rows[0]) throw new HttpError(404, 'Usuário não encontrado.');
+}
 
 const maskPhone = (p: string | null) => (p ? p.replace(/\d(?=\d{4})/g, '•') : null);
 
@@ -41,9 +54,13 @@ const LIST_SQL = `
 usersRouter.get('/', h(async (req, res) => {
   const actor = userOf(req);
   // Sem a Administração: vê só as pessoas das lojas (gerentes e divulgadores) e a si mesmo
-  const { rows } = !can(actor.role, 'users.manage')
-    ? await pool.query(`${LIST_SQL} WHERE u.role IN ('STORE_MANAGER','PROMOTER') OR u.id = $1 ORDER BY u.status, u.name`, [actor.id])
-    : await pool.query(`${LIST_SQL} ORDER BY u.status, u.name`);
+  const scope = scopeOf(actor);
+  const { rows } = can(actor.role, 'users.manage')
+    ? await pool.query(`${LIST_SQL} ORDER BY u.status, u.name`)
+    : scope
+      // Franqueado: só as pessoas vinculadas às lojas dele
+      ? await pool.query(`${LIST_SQL} WHERE (u.role IN ('STORE_MANAGER','PROMOTER') AND EXISTS (SELECT 1 FROM user_store_access a WHERE a.user_id = u.id AND a.store_id = ANY($2::text[]))) OR u.id = $1 ORDER BY u.status, u.name`, [actor.id, scope])
+      : await pool.query(`${LIST_SQL} WHERE u.role IN ('STORE_MANAGER','PROMOTER') OR u.id = $1 ORDER BY u.status, u.name`, [actor.id]);
   return res.json({ users: rows.map(toDto), assignableRoles: assignableRoles(userOf(req).role).filter((r) => r !== 'PROMOTER').map((r) => ({ value: r, label: ROLE_LABEL[r] })) });
 }));
 
@@ -72,8 +89,9 @@ usersRouter.post('/', h(async (req, res) => {
   checkRoleAllowed(actor.role, body.role);
   if (body.role === 'PROMOTER') throw new HttpError(400, 'Divulgador não tem mais conta: a loja gera um código no Painel da loja e envia o link da loja.');
   if (!MATRIX_ROLES.includes(body.role) && body.storeIds.length === 0) {
-    throw new HttpError(400, 'Gerente de loja e divulgador precisam estar vinculados a pelo menos uma loja.');
+    throw new HttpError(400, 'Franqueado, gerente de loja e divulgador precisam estar vinculados a pelo menos uma loja.');
   }
+  assertStoresInScope(actor, body.storeIds);
   await validateStores(body.storeIds);
   const id = newId('usr');
   try {
@@ -118,6 +136,9 @@ usersRouter.patch('/:id', h(async (req, res) => {
   const targetRole: Role = isDeveloperEmail(target.email) ? 'DEVELOPER' : target.role;
   checkRoleAllowed(actor.role, targetRole);
   if (body.role) checkRoleAllowed(actor.role, body.role);
+  await assertTargetInScope(actor, target.id);
+  if (body.storeIds) assertStoresInScope(actor, body.storeIds);
+  const scope = scopeOf(actor);
   if (body.role === 'PROMOTER' && target.role !== 'PROMOTER') throw new HttpError(400, 'Divulgador não tem mais conta: use o código da loja.');
   if (body.storeIds) await validateStores(body.storeIds);
   const newRole = body.role ?? target.role;
@@ -135,14 +156,15 @@ usersRouter.patch('/:id', h(async (req, res) => {
       if (body.role && body.role !== target.role) changes.push(`perfil: ${ROLE_LABEL[target.role as Role]} → ${ROLE_LABEL[body.role]}`);
       const scopeChanged = body.role !== undefined && MATRIX_ROLES.includes(body.role) !== MATRIX_ROLES.includes(target.role);
       if (body.storeIds !== undefined || scopeChanged) {
-        await db.query('DELETE FROM user_store_access WHERE user_id = $1', [target.id]);
+        // Franqueado troca só os vínculos das lojas dele; os de outras lojas ficam como estão
+        if (scope) await db.query('DELETE FROM user_store_access WHERE user_id = $1 AND store_id = ANY($2::text[])', [target.id, scope]);
+        else await db.query('DELETE FROM user_store_access WHERE user_id = $1', [target.id]);
         if (!MATRIX_ROLES.includes(newRole)) {
-          if (!body.storeIds?.length) {
-            throw new HttpError(400, 'Gerente de loja e divulgador precisam estar vinculados a pelo menos uma loja.');
+          for (const s of new Set(body.storeIds ?? [])) {
+            await db.query('INSERT INTO user_store_access (user_id, store_id, granted_by) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [target.id, s, actor.id]);
           }
-          for (const s of new Set(body.storeIds)) {
-            await db.query('INSERT INTO user_store_access (user_id, store_id, granted_by) VALUES ($1, $2, $3)', [target.id, s, actor.id]);
-          }
+          const { rows: left } = await db.query('SELECT COUNT(*)::int AS n FROM user_store_access WHERE user_id = $1', [target.id]);
+          if (!left[0].n) throw new HttpError(400, 'Franqueado, gerente de loja e divulgador precisam estar vinculados a pelo menos uma loja.');
         }
         changes.push('lojas');
       }
@@ -165,6 +187,7 @@ usersRouter.post('/:id/block', h(async (req, res) => {
   const target = rows[0];
   if (!target) throw new HttpError(404, 'Usuário não encontrado.');
   checkRoleAllowed(actor.role, isDeveloperEmail(target.email) ? 'DEVELOPER' : target.role);
+  await assertTargetInScope(actor, target.id);
   const blocked = req.body?.blocked !== false;
   await tx(async (db) => {
     await db.query(`UPDATE users SET status = $2, updated_at = NOW() WHERE id = $1`, [target.id, blocked ? 'BLOCKED' : 'ACTIVE']);
@@ -185,6 +208,7 @@ usersRouter.post('/:id/send-access', h(async (req, res) => {
   const target = rows[0];
   if (!target) throw new HttpError(404, 'Usuário não encontrado.');
   checkRoleAllowed(actor.role, isDeveloperEmail(target.email) ? 'DEVELOPER' : target.role);
+  await assertTargetInScope(actor, target.id);
   if (target.role === 'PROMOTER') throw new HttpError(400, 'Divulgador não tem login: ele entra com o link e o código da loja.');
   if (target.status !== 'ACTIVE') throw new HttpError(400, 'Desbloqueie o usuário antes de enviar o acesso.');
   const purpose = target.password_hash ? 'reset' : 'invite';

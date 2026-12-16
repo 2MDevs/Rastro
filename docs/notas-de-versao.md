@@ -185,3 +185,9 @@ As notas de cada atualização aparecem dentro do sistema (Sistema › Artefatos
 - **Onde acelerou e onde desacelerou**: lista em ordem, com horário, velocidade média, distância e rua de cada mudança.
 - **Ruas em sequência**: Rua das Rosas → Rua das Flores → ..., com horário, distância e velocidade em cada rua (nomes do OpenStreetMap).
 - Tudo fica gravado no banco (tabelas `session_speed_runs` e `session_street_visits`, e o resumo em `tracking_sessions`) e pode ser baixado em CSV.
+
+## Perfil Franqueado
+
+- Novo perfil **Franqueado**, para quem é dono de uma ou várias lojas: o Administrador cadastra e marca as lojas dele.
+- O franqueado usa a mesma área de trabalho da Matriz (mapa, janelas com abas, filtragem), mas enxerga só as próprias lojas.
+- Cadastra e vincula gerentes e divulgadores apenas nas lojas dele.

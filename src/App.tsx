@@ -129,7 +129,7 @@ export default function App() {
           <Route path="/sistema" element={<Guard cap="system.view"><System /></Guard>} />
           <Route path="/integracao" element={<Guard cap="integration.manage"><Integration /></Guard>} />
           <Route path="/conta" element={<Account />} />
-          <Route path="/filtragem" element={<Guard cap="matrix.view"><MapFilterSettings /></Guard>} />
+          <Route path="/filtragem" element={<Guard cap="network.view"><MapFilterSettings /></Guard>} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>

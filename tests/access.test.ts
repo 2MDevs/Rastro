@@ -203,3 +203,61 @@ describe('localização da loja pelo GPS', () => {
     expect((await gerenteA.put(`/api/stores/${lojaB}/location`).send({ lat: -22.9, lng: -43.1, accuracyM: 10, capturedAt: now(), insideStore: true })).status).toBe(404);
   });
 });
+
+describe('franqueado (várias lojas, área de trabalho da Matriz)', () => {
+  let lojaC: string, franq: any, franqId: string;
+  beforeAll(async () => {
+    lojaC = await createStore('FC');
+    const u = await createUser('FRANCHISEE', { stores: [lojaA, lojaC] });
+    franqId = u.id;
+    franq = await login(u.email);
+  });
+  it('vê só as próprias lojas e tem a área de trabalho, sem Painel Matriz', async () => {
+    const me = await franq.get('/api/auth/me');
+    expect(me.body.user.capabilities).toContain('network.view');
+    expect(me.body.user.capabilities).not.toContain('matrix.view');
+    expect(me.body.user.stores.map((s: any) => s.id).sort()).toEqual([lojaA, lojaC].sort());
+    expect((await franq.get('/api/stores')).body.map((s: any) => s.id).sort()).toEqual([lojaA, lojaC].sort());
+    expect((await franq.get(`/api/stores/${lojaB}`)).status).toBe(404);
+    expect((await franq.get(`/api/campaigns/${campB}`)).status).toBe(404);
+    const d = await franq.get('/api/reports/dashboard');
+    expect(d.body.stores.map((s: any) => s.id).sort()).toEqual([lojaA, lojaC].sort());
+  });
+  it('visão da loja vale só para as lojas dele', async () => {
+    expect((await franq.get('/api/stores').set('X-Rastro-Loja', lojaC)).body.map((s: any) => s.id)).toEqual([lojaC]);
+    expect((await franq.get(`/api/stores/${lojaB}`).set('X-Rastro-Loja', lojaB)).status).toBe(404);
+  });
+  it('não cadastra loja nem entra na Administração', async () => {
+    expect((await franq.post('/api/stores').send({ code: 'FX', name: 'Loja FX' })).status).toBe(403);
+    expect((await franq.get('/api/audit')).status).toBe(403);
+  });
+  it('só o administrador cria franqueado; o franqueado cadastra gerente só nas lojas dele', async () => {
+    const r = await admin.post('/api/users').send({ name: 'Franqueado Dois', email: 'franq2@teste.local', role: 'FRANCHISEE', storeIds: [lojaA, lojaB] });
+    expect(r.status).toBe(201);
+    expect((await franq.post('/api/users').send({ name: 'Outro Franq', email: 'franq3@teste.local', role: 'FRANCHISEE', storeIds: [lojaA] })).status).toBe(403);
+    expect((await franq.post('/api/users').send({ name: 'Gerente B', email: 'gb2@teste.local', role: 'STORE_MANAGER', storeIds: [lojaB] })).status).toBe(403);
+    const ok = await franq.post('/api/users').send({ name: 'Gerente C', email: 'gc@teste.local', role: 'STORE_MANAGER', storeIds: [lojaC] });
+    expect(ok.status).toBe(201);
+  });
+  it('lista e altera só as pessoas das lojas dele', async () => {
+    const list = await franq.get('/api/users');
+    const ids = list.body.users.map((u: any) => u.id);
+    const all = (await admin.get('/api/users')).body.users;
+    const gB = all.find((u: any) => u.stores.length === 1 && u.stores[0].id === lojaB && u.role === 'STORE_MANAGER');
+    const gA = all.find((u: any) => u.stores.some((s: any) => s.id === lojaA) && u.role === 'STORE_MANAGER');
+    expect(ids).toContain(gA.id);
+    expect(ids).not.toContain(gB.id);
+    expect((await franq.patch(`/api/users/${gB.id}`).send({ name: 'Mudou' })).status).toBe(404);
+    expect((await franq.post(`/api/users/${gB.id}/block`).send({ blocked: true })).status).toBe(404);
+    expect((await franq.get(`/api/stores/${lojaA}/users`)).body.available.every((u: any) => u.id !== gB.id)).toBe(true);
+  });
+  it('trocar lojas de um gerente pelo franqueado não tira as lojas de fora dele', async () => {
+    const g = await createUser('STORE_MANAGER', { stores: [lojaA, lojaB] });
+    expect((await franq.patch(`/api/users/${g.id}`).send({ storeIds: [lojaC] })).status).toBe(200);
+    const { rows } = await pool.query('SELECT store_id FROM user_store_access WHERE user_id = $1 ORDER BY store_id', [g.id]);
+    expect(rows.map((r: any) => r.store_id).sort()).toEqual([lojaB, lojaC].sort());
+  });
+  it('franqueado não se vincula a outra loja sozinho', async () => {
+    expect((await franq.patch(`/api/users/${franqId}`).send({ storeIds: [lojaB] })).status).toBe(403);
+  });
+});

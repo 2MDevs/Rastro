@@ -111,6 +111,7 @@ export function UserForm({ user, roles, onClose, onSaved, defaultStoreIds }: { u
           {role === 'ADMIN' || role === 'DIRECTOR' ? 'Painel Matriz com todas as lojas, usuários, auditoria e tela Sistema. Não altera a infraestrutura.'
             : role === 'FRANCHISE_MANAGER' ? 'Gestor da franquia: todas as lojas e todos os percursos. Cadastra lojas, abre o painel de cada loja e cadastra/vincula as pessoas das lojas (gerentes e divulgadores).'
             : role === 'COORDINATOR' ? 'Painel Matriz com todas as lojas: territórios, campanhas, percursos e relatórios. Não gerencia usuários.'
+            : role === 'FRANCHISEE' ? 'Franqueado: dono de uma ou mais lojas. Usa a área de trabalho da Matriz (mapa, janelas) só com as lojas marcadas abaixo, e cadastra gerentes e divulgadores dessas lojas.'
             : role === 'STORE_MANAGER' ? 'Só as lojas marcadas abaixo: territórios, campanhas, percursos e relatórios dessas lojas.'
             : role === 'PROMOTER' ? 'Só o modo campo: inicia e encerra o rastreamento das campanhas para as quais for escolhido.'
             : 'Acesso completo, inclusive Integração e atualização do sistema.'}
