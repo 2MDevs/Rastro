@@ -37,7 +37,7 @@ export function StoreSelect({ value, onChange, allLabel = 'Todas as lojas', allo
 export interface Period { from: string; to: string }
 export const defaultPeriod = (): Period => ({ from: daysAgo(29), to: today() });
 
-export function PeriodFilter({ value, onChange }: { value: Period; onChange: (p: Period) => void }) {
+export function PeriodFilter({ value, onChange, allowAll }: { value: Period; onChange: (p: Period) => void; allowAll?: boolean }) {
   const preset = (d: number) => onChange({ from: daysAgo(d - 1), to: today() });
   return (
     // basis-full: no celular o período ocupa uma linha só dele (antes ficava espremido ao lado dos filtros)
@@ -45,10 +45,14 @@ export function PeriodFilter({ value, onChange }: { value: Period; onChange: (p:
       <Input type="date" value={value.from} max={value.to || undefined} onChange={(e) => onChange({ ...value, from: e.target.value })} className="sm:w-auto min-w-0" aria-label="Data inicial" />
       <span className="text-ink-3 text-sm">até</span>
       <Input type="date" value={value.to} min={value.from || undefined} onChange={(e) => onChange({ ...value, to: e.target.value })} className="sm:w-auto min-w-0" aria-label="Data final" />
-      <div className="col-span-3 grid grid-cols-3 gap-1 sm:flex">
+      <div className={`col-span-3 grid ${allowAll ? 'grid-cols-4' : 'grid-cols-3'} gap-1 sm:flex`}>
         {[7, 30, 90].map((d) => (
           <button key={d} onClick={() => preset(d)} className="h-9 sm:h-10 px-3 rounded-xl text-xs text-ink-2 border border-line hover:border-ink-3">{d} dias</button>
         ))}
+        {allowAll && (
+          <button onClick={() => onChange({ from: '', to: '' })}
+            className={`h-9 sm:h-10 px-3 rounded-xl text-xs border ${!value.from && !value.to ? 'border-amarelo text-ink' : 'text-ink-2 border-line hover:border-ink-3'}`}>Tudo</button>
+        )}
       </div>
     </div>
   );

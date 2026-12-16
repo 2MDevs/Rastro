@@ -44,7 +44,7 @@ export default function StorePanel() {
   useRealtime('data', (ev) => { if (ev?.storeId === id) { store.reload(true); dash.reload(true); } }, [id]);
 
   // Percursos da loja (linha roxa) e quem está em campo agora, atualizando ao vivo
-  const routes = useLoad((sig) => can('tracking.view') ? get(`/api/tracking/routes${qs({ storeIds: [id], from: period.from, to: period.to })}`, sig) : Promise.resolve({ features: [] }), [id]);
+  const routes = useLoad((sig) => can('tracking.view') ? get(`/api/tracking/routes${qs({ storeIds: [id] })}`, sig) : Promise.resolve({ features: [] }), [id]);
   const live = useLoad((sig) => get<SessionInfo[]>(`/api/tracking/live`, sig), [id]);
   const lastReload = useRef(0);
   const timer = useRef<number | null>(null);

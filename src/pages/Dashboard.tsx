@@ -27,7 +27,9 @@ function StoreDashboard() {
   const params = qs({ storeId, from: period.from, to: period.to });
   const dash = useLoad((s) => get(`/api/reports/dashboard${params}`, s), [params]);
   const live = useLoad((s) => get<SessionInfo[]>(`/api/tracking/live${qs({ storeId })}`, s), [storeId]);
-  useRealtime('tracking', () => live.reload(true), []);
+  // Percursos no mapa: todos, de todas as datas
+  const routes = useLoad((s) => can('tracking.view') ? get(`/api/tracking/routes${qs({ storeIds: storeId ? [storeId] : undefined })}`, s) : Promise.resolve({ features: [] }), [storeId]);
+  useRealtime('tracking', () => { live.reload(true); routes.reload(true); }, []);
   useRealtime('data', () => dash.reload(true), [params]);
 
   const d = dash.data;
@@ -80,8 +82,8 @@ function StoreDashboard() {
       <div className={d ? 'mt-5' : 'mt-4'}>
           <div className="grid xl:grid-cols-[1fr_360px] gap-5">
             <Card title="Mapa da operação" padded={false} actions={<Link to="/mapa"><Button variant="ghost" icon={<MapPinned className="size-4" />}>Abrir mapa completo</Button></Link>}>
-              <MapView className="h-[300px] sm:h-[420px] rounded-b-2xl" stores={storesForMap} live={liveFeatures} fitKey={`${storeId}-${storesForMap.length}`}
-                visible={{ areas: false, streets: false, routes: false, pois: false }}
+              <MapView className="h-[300px] sm:h-[420px] rounded-b-2xl" stores={storesForMap} live={liveFeatures} routes={(routes.data as any)?.features ?? []} fitKey={`${storeId}-${storesForMap.length}`}
+                visible={{ areas: false, streets: false, routes: true, pois: false }}
                 onSelect={(s) => s?.kind === 'store' ? setStoreId(s.props.id) : s?.kind === 'live' ? navigate(`/percursos/${s.props.sessionId}`) : null} />
               {d && storesForMap.every((s: any) => !s.location) && (
                 <p className="px-5 py-3 text-xs text-ink-3 border-t border-line">Nenhuma loja tem localização definida ainda. Cadastre o endereço em Unidades para vê-las no mapa.</p>
