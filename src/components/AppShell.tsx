@@ -34,7 +34,7 @@ const MAIN: NavItem[] = [
   { to: '/unidades', label: 'Unidades', short: 'Lojas', icon: <Store className="size-[18px]" />, hideForPromoter: true },
   { to: '/territorios', label: 'Territórios', icon: <Hexagon className="size-[18px]" />, cap: 'territory.manage' },
   { to: '/relatorios', label: 'Relatórios', icon: <BarChart3 className="size-[18px]" />, cap: 'reports.view' },
-  { to: '/filtragem', label: 'Filtragem do mapa', short: 'Filtragem', icon: <ListFilter className="size-[18px]" />, cap: 'matrix.view', matrixOnly: true },
+  { to: '/filtragem', label: 'Filtragem do mapa', short: 'Filtragem', icon: <ListFilter className="size-[18px]" />, cap: 'network.view', matrixOnly: true },
 ];
 const ADMIN: NavItem[] = [
   { to: '/usuarios', label: 'Usuários', icon: <Users className="size-[18px]" />, cap: 'users.manage' },
@@ -51,7 +51,8 @@ function useNav() {
   const { user, can } = useAuth();
   const view = useStoreView();
   const promoter = user?.role === 'PROMOTER';
-  const matrix = user?.stores === 'ALL';
+  // Área de trabalho: Matriz (todas as lojas) e franqueado (só as lojas dele)
+  const matrix = can('network.view');
   const ok = (i: NavItem) => (!i.cap || can(i.cap)) && !(promoter && i.hideForPromoter) && !(i.hideInApp && nativeBridge());
   if (matrix && view) {
     // Visão da loja: só as telas da loja, sem Painel Matriz, Unidades e Administração
@@ -204,7 +205,7 @@ function useSmallScreen() {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { user, logout } = useAuth();
+  const { user, logout, can } = useAuth();
   const { main, admin, account, view, matrix } = useNav();
   const [menu, setMenu] = useState(false);
   const small = useSmallScreen();
@@ -219,7 +220,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [loc.pathname, matrix, view?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const exitView = () => { setStoreView(null); navigate('/unidades'); };
   const scope = view && matrix ? `Visão da loja · ${view.name}`
-    : user?.stores === 'ALL' ? 'Painel Matriz · todas as lojas' : (user?.stores ?? []).map((s) => s.name).join(', ') || 'Nenhuma loja vinculada';
+    : user?.stores === 'ALL' ? 'Painel Matriz · todas as lojas'
+    : user?.role === 'FRANCHISEE' ? `${user.stores.length} ${user.stores.length === 1 ? 'loja' : 'lojas'}` : (user?.stores ?? []).map((s) => s.name).join(', ') || 'Nenhuma loja vinculada';
   const viewBanner = view && matrix ? (
     <div className="flex items-center gap-2 rounded-xl bg-amarelo text-grafite px-3 py-2">
       <Store className="size-4 shrink-0" />
@@ -231,7 +233,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   ) : null;
   // Mapa e painel da Matriz (mapa em tela cheia) ocupam a área toda, sem margens
   // Matriz: mapa da rede ao fundo e telas em janela (área de trabalho)
-  const immersive = user?.stores === 'ALL';
+  const immersive = can('network.view');
   const fullBleed = loc.pathname === '/mapa';
 
   const sidebar = (onNavigate?: () => void) => (

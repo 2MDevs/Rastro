@@ -228,10 +228,12 @@ export function requireAuth(opts: AuthOptions = {}) {
       (req as any).reauthAt = row.reauth_at ? new Date(row.reauth_at) : null;
 
       const url = req.originalUrl.split('?')[0];
-      // Visão da loja: alguém da Matriz dentro do painel de uma loja enxerga só aquela loja (como o login da loja).
+      // Visão da loja: alguém da Matriz (ou o franqueado, numa das lojas dele) dentro do painel de uma loja
+      // enxerga só aquela loja (como o login da loja).
       // Só restringe — nunca amplia o acesso; o login e a conta (/api/auth) continuam com o perfil completo.
       const viewStore = String(req.headers['x-rastro-loja'] || '').trim();
-      if (viewStore && viewStore.length <= 64 && user.storeScope === 'ALL' && !url.startsWith('/api/auth/')) {
+      const canView = user.storeScope === 'ALL' || (can(user.role, 'network.view') && user.storeScope.includes(viewStore));
+      if (viewStore && viewStore.length <= 64 && canView && !url.startsWith('/api/auth/')) {
         const { rows: st } = await pool.query('SELECT 1 FROM stores WHERE id = $1', [viewStore]);
         if (st[0]) { user.storeScope = [viewStore]; (req as any).storeView = viewStore; }
       }

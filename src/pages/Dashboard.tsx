@@ -13,9 +13,9 @@ import type { SessionInfo } from '../lib/types';
 
 /** Matriz (franqueadora) abre no mapa com todas as lojas; loja e gerentes continuam no painel de números */
 export default function Dashboard() {
-  const { user } = useAuth();
-  // Matriz: o mapa da rede já fica ao fundo da área de trabalho (components/Desk)
-  return user?.stores === 'ALL' ? null : <StoreDashboard />;
+  const { can } = useAuth();
+  // Matriz e franqueado: o mapa das lojas já fica ao fundo da área de trabalho (components/Desk)
+  return can('network.view') ? null : <StoreDashboard />;
 }
 
 function StoreDashboard() {

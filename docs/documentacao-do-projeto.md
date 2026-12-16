@@ -28,6 +28,7 @@ Todas as permissões são verificadas **no servidor**, em cada operação. Escon
 | Diretor | Todas as lojas (Painel Matriz) | Lojas, territórios, campanhas, relatórios e todos os percursos; cadastra gerentes e divulgadores pelo Painel da loja. **Não acessa a Administração** e não altera administradores |
 | Gestor da franquia | Todas as lojas e todos os percursos (Painel Matriz) | Cadastra lojas, abre o painel de cada loja, cadastra e vincula as pessoas das lojas (gerentes e divulgadores), territórios, campanhas e relatórios. É cadastrado pelo Administrador. **Não acessa a Administração** (usuários, dispositivos, auditoria, Sistema, Integração) e não altera administradores |
 | Coordenador | Todas as lojas (Painel Matriz) | Territórios, campanhas, percursos e relatórios. Não gerencia usuários |
+| Franqueado | Só as lojas vinculadas a ele (uma ou várias), na mesma área de trabalho da Matriz (mapa das lojas, janelas com abas) | Territórios, campanhas, percursos e relatórios das lojas dele; cadastra e vincula gerentes e divulgadores dessas lojas. É cadastrado pelo Administrador, que marca as lojas. **Não cadastra lojas** e não acessa a Administração |
 | Gerente de loja | Só as lojas vinculadas a ele | Painel da loja, registro da localização da loja pelo GPS, territórios, campanhas, percursos e relatórios das suas lojas |
 | Divulgador | Só as campanhas em que é responsável | Modo campo (iniciar e encerrar o rastreamento) e os próprios percursos |
 

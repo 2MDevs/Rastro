@@ -22,7 +22,8 @@ export default function StorePanel() {
   const { user, can } = useAuth();
   const toast = useToast();
   const confirm = useConfirm();
-  const matrix = user?.stores === 'ALL';
+  // Matriz e franqueado entram no painel de uma loja pela "visão da loja"
+  const matrix = can('network.view');
   const navigate = useNavigate();
   // Matriz entrando no painel da loja: passa para a "visão da loja" antes de buscar os dados
   useLayoutEffect(() => {
@@ -88,7 +89,7 @@ export default function StorePanel() {
   return (
     <div>
       {confirm.element}
-      {matrix && <button onClick={() => { setStoreView(null); navigate('/unidades'); }} className="inline-flex items-center gap-1 text-sm text-ink-3 hover:text-ink mb-3"><ArrowLeft className="size-4" /> Voltar ao Painel Matriz</button>}
+      {matrix && <button onClick={() => { setStoreView(null); navigate('/unidades'); }} className="inline-flex items-center gap-1 text-sm text-ink-3 hover:text-ink mb-3"><ArrowLeft className="size-4" /> {user?.stores === 'ALL' ? 'Voltar ao Painel Matriz' : 'Voltar às minhas lojas'}</button>}
       <PageHeader title={s.name}
         subtitle={<span className="inline-flex flex-wrap items-center gap-2">Painel da loja · código {s.code}
           {s.status === 'INACTIVE' ? <Badge>Inativa</Badge> : s.operating ? <Badge tone="ok">Em operação</Badge> : <Badge>Sem campanha ativa</Badge>}</span>}

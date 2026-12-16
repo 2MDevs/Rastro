@@ -205,13 +205,21 @@ storesRouter.get('/:id/users', requireCapability('people.manage'), h(async (req,
   const user = userOf(req);
   assertStoreAccess(user, req.params.id);
   const linked = await storeUserDto(req.params.id);
-  // Pessoas que podem ser vinculadas (gerentes de loja e divulgadores ativos ainda não vinculados)
+  // Pessoas que podem ser vinculadas (franqueados, gerentes de loja e divulgadores ativos ainda não vinculados,
+  // conforme o que quem pede pode atribuir). O franqueado só vê as pessoas das outras lojas dele.
+  const roles = assignableRoles(user.role).filter((r) => !MATRIX_ROLES.includes(r));
+  const params: unknown[] = [req.params.id, roles];
+  let scoped = '';
+  if (user.storeScope !== 'ALL') {
+    params.push(user.storeScope);
+    scoped = ` AND EXISTS (SELECT 1 FROM user_store_access b WHERE b.user_id = u.id AND b.store_id = ANY($3::text[]))`;
+  }
   const { rows } = await pool.query(
     `SELECT u.id, u.name, u.email, u.role FROM users u
-      WHERE u.status = 'ACTIVE' AND u.role IN ('STORE_MANAGER','PROMOTER')
-        AND NOT EXISTS (SELECT 1 FROM user_store_access a WHERE a.user_id = u.id AND a.store_id = $1)
+      WHERE u.status = 'ACTIVE' AND u.role = ANY($2::text[])
+        AND NOT EXISTS (SELECT 1 FROM user_store_access a WHERE a.user_id = u.id AND a.store_id = $1)${scoped}
       ORDER BY u.name`,
-    [req.params.id]
+    params
   );
   return res.json({
     linked,

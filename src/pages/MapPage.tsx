@@ -20,7 +20,7 @@ function initialLayers(): Record<LayerKey, boolean> {
 
 export default function MapPage() {
   const { user, can } = useAuth();
-  const matrix = user?.stores === 'ALL';
+  const matrix = can('network.view');
   const { stores } = useStores();
   const [params] = useSearchParams();
   const [selectedStores, setSelectedStores] = useState<string[]>(() => (params.get('loja') ? [params.get('loja')!] : []));

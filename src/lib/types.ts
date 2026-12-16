@@ -1,6 +1,6 @@
-export type Role = 'DEVELOPER' | 'ADMIN' | 'DIRECTOR' | 'FRANCHISE_MANAGER' | 'COORDINATOR' | 'STORE_MANAGER' | 'PROMOTER';
+export type Role = 'DEVELOPER' | 'ADMIN' | 'DIRECTOR' | 'FRANCHISE_MANAGER' | 'COORDINATOR' | 'FRANCHISEE' | 'STORE_MANAGER' | 'PROMOTER';
 export type Capability =
-  | 'matrix.view' | 'stores.manage' | 'stores.locate' | 'territory.manage' | 'campaigns.manage' | 'tracking.view' | 'reports.view'
+  | 'matrix.view' | 'network.view' | 'stores.manage' | 'stores.locate' | 'territory.manage' | 'campaigns.manage' | 'tracking.view' | 'reports.view'
   | 'users.manage' | 'people.manage' | 'devices.manage' | 'audit.view' | 'system.view' | 'apikeys.manage' | 'integration.manage' | 'infra.destructive';
 
 export interface Me {

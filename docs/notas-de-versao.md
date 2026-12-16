@@ -177,3 +177,9 @@ As notas de cada atualização aparecem dentro do sistema (Sistema › Artefatos
 - O desenho do percurso no mapa liga os pontos de quem anda de ônibus ou carro (até 130 km/h, ajustável em Sistema › Cobertura: "Velocidade máxima para desenhar o percurso no mapa"). Antes, pontos acima de 60 km/h eram tratados como erro de sinal e o trecho virava pedacinhos.
 - A cobertura continua estrita: deslocamento de veículo não conta como rua panfletada.
 - O acesso do divulgador sem login vale até 24 horas depois do vencimento do código, para o app Android enviar os pontos guardados sem internet.
+
+## Perfil Franqueado
+
+- Novo perfil **Franqueado**, para quem é dono de uma ou várias lojas: o Administrador cadastra e marca as lojas dele.
+- O franqueado usa a mesma área de trabalho da Matriz (mapa, janelas com abas, filtragem), mas enxerga só as próprias lojas.
+- Cadastra e vincula gerentes e divulgadores apenas nas lojas dele.
