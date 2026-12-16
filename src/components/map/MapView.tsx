@@ -318,10 +318,12 @@ export function MapView(props: MapViewProps) {
         'line-width': ['interpolate', ['linear'], ['zoom'], 11, 2.5, 14, 5, 17, 9], 'line-opacity': 1,
       },
     });
-    // Velocidade escrita no percurso (percurso colorido pela velocidade): "36 km/h" ao longo da linha
-    m.addLayer({ id: 'routes-speed-label', type: 'symbol', source: 'rs-routes', filter: ['has', 'speedLabel'],
-      layout: { 'symbol-placement': 'line', 'symbol-spacing': 220, 'text-field': ['get', 'speedLabel'], 'text-font': ['Noto Sans Regular'], 'text-size': 12, 'text-keep-upright': true },
-      paint: { 'text-color': '#FFFFFF', 'text-halo-color': '#1D1D1B', 'text-halo-width': 2 } });
+    // Velocidade no percurso: pontinhos separando cada trecho de velocidade e a velocidade escrita no meio de cada trecho
+    m.addLayer({ id: 'routes-speed-dot', type: 'circle', source: 'rs-routes', filter: ['==', ['get', 'mark'], 'speedDot'],
+      paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 2.5, 16, 4.5], 'circle-color': '#1D1D1B', 'circle-stroke-color': '#FFFFFF', 'circle-stroke-width': 1.5 } });
+    m.addLayer({ id: 'routes-speed-text', type: 'symbol', source: 'rs-routes', filter: ['==', ['get', 'mark'], 'speedText'],
+      layout: { 'text-field': ['get', 'speedLabel'], 'text-font': ['Noto Sans Regular'], 'text-size': 12, 'text-anchor': 'center', 'text-allow-overlap': false },
+      paint: { 'text-color': '#1D1D1B', 'text-halo-color': '#FACC15', 'text-halo-width': 2.5 } });
     m.addLayer({ id: 'pois-circle', type: 'circle', source: 'rs-pois', paint: { 'circle-radius': 6, 'circle-color': MAP_COLORS.poi, 'circle-stroke-color': '#FFFFFF', 'circle-stroke-width': 1.5 } });
     m.addLayer({ id: 'pois-label', type: 'symbol', source: 'rs-pois', minzoom: 14,
       layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Regular'], 'text-size': 11, 'text-offset': [0, 1.2], 'text-anchor': 'top' },
