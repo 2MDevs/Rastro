@@ -12,6 +12,12 @@
 # Observação: as migrações do banco rodam quando o sistema reinicia. Elas só
 # acrescentam (nunca apagam) estruturas, por isso a versão anterior continua
 # funcionando se for preciso voltar.
+#
+# Proteção dos dados: antes de qualquer mudança, faz uma cópia do banco
+# (pg_dump) em BACKUP_DIR (padrão /var/backups/rastro) e conta os percursos.
+# Sem cópia, a atualização NÃO acontece. Depois de reiniciar, conta de novo:
+# se o banco voltou com menos percursos ou lojas, a atualização é marcada como
+# falha e o log diz qual arquivo usar para restaurar.
 # =============================================================================
 
 # Todo o script fica dentro de main(): o bash lê a função inteira antes de
@@ -100,6 +106,31 @@ JSON
     exit 1
   }
 
+  # --- Banco: cópia de segurança e contagem ---------------------------------
+  local BACKUP_DIR=${BACKUP_DIR:-/var/backups/rastro} BACKUP_FILE="" BEFORE="" AFTER=""
+  db_url() { # o mesmo DATABASE_URL que o sistema usa (.env da pasta do projeto)
+    [ -n "${DATABASE_URL:-}" ] && { echo "$DATABASE_URL"; return; }
+    sed -n 's/^[[:space:]]*DATABASE_URL[[:space:]]*=[[:space:]]*//p' "$APP_DIR/.env" 2>/dev/null | tail -1 | sed -e 's/^["'"'"']//' -e 's/["'"'"']$//'
+  }
+  db_counts() { # "lojas percursos pontos" — vazio se o banco não respondeu
+    psql "$(db_url)" -XAtq -F' ' -c "SELECT (SELECT COUNT(*) FROM stores), (SELECT COUNT(*) FROM tracking_sessions), (SELECT COUNT(*) FROM gps_points)" 2>/dev/null
+  }
+  backup_db() {
+    local url; url=$(db_url)
+    [ -n "$url" ] || { echo "DATABASE_URL não encontrado em $APP_DIR/.env"; return 1; }
+    command -v pg_dump >/dev/null || { echo "pg_dump não instalado (apt install postgresql-client)"; return 1; }
+    mkdir -p "$BACKUP_DIR" && chmod 700 "$BACKUP_DIR"
+    BACKUP_FILE="$BACKUP_DIR/rastro-$(date +%Y%m%d-%H%M%S)-${FROM:0:7}.dump"
+    pg_dump --dbname="$url" -Fc --no-owner -f "$BACKUP_FILE.tmp" || { rm -f "$BACKUP_FILE.tmp"; return 1; }
+    mv "$BACKUP_FILE.tmp" "$BACKUP_FILE" && chmod 600 "$BACKUP_FILE"
+    # guarda as 30 cópias mais recentes
+    ls -1t "$BACKUP_DIR"/rastro-*.dump 2>/dev/null | tail -n +31 | xargs -r rm -f
+    echo "Cópia do banco: $BACKUP_FILE ($(du -h "$BACKUP_FILE" | cut -f1))"
+  }
+  restore_hint() {
+    echo "Para restaurar: pg_restore --clean --if-exists --no-owner --dbname=\"\$DATABASE_URL\" $BACKUP_FILE"
+  }
+
   FROM=$(git_ rev-parse HEAD)
   echo "Atualização solicitada por $REQUESTED_BY em $STARTED_AT"
   echo "Versão atual: $(git_ log -1 --format='%h - %s')"
@@ -116,6 +147,11 @@ JSON
   echo "Nova versão: $(git_ log -1 --format='%h - %s' "$TO")"
   git_ log --format='  • %h %s' "$FROM..$TO" | head -20
 
+  step "Fazendo cópia de segurança do banco"
+  BEFORE=$(db_counts)
+  echo "Banco antes (lojas percursos pontos): ${BEFORE:-não respondeu}"
+  backup_db || { write_status failed "Atualização cancelada: não foi possível fazer a cópia de segurança do banco. Nada foi alterado."; exit 1; }
+
   git_ reset --hard -q "$TO"
   chown -R "$APP_OWNER" "$APP_DIR" 2>/dev/null || true
 
@@ -127,6 +163,20 @@ JSON
 
   step "Verificando se o sistema voltou"
   health_ok || rollback "o sistema não respondeu após reiniciar" restore_dist restart
+
+  step "Conferindo os dados do banco"
+  AFTER=$(db_counts)
+  echo "Banco depois (lojas percursos pontos): ${AFTER:-não respondeu}"
+  if [ -n "$BEFORE" ] && [ -n "$AFTER" ]; then
+    read -r b_lojas b_perc b_pts <<<"$BEFORE"
+    read -r a_lojas a_perc a_pts <<<"$AFTER"
+    if [ "$a_lojas" -lt "$b_lojas" ] || [ "$a_perc" -lt "$b_perc" ] || [ "$a_pts" -lt "$b_pts" ]; then
+      echo "!!! O banco voltou com MENOS dados: antes $BEFORE, depois $AFTER"
+      restore_hint
+      write_status failed "ALERTA: depois de atualizar, o banco tem menos dados (antes: $BEFORE; depois: $AFTER). Há uma cópia de antes da atualização em $BACKUP_FILE."
+      exit 1
+    fi
+  fi
 
   rm -rf "$APP_DIR/dist-prev"
   echo; echo "Atualizado com sucesso para $(git_ log -1 --format='%h - %s')"
