@@ -265,8 +265,9 @@ fieldRouter.post('/redeem', redeemLimiter, h(async (req, res) => {
   broadcast('tracking', { type: 'session', session: sessionDto(sr[0], await getInt('TRACKING_STALE_MINUTES')) }, fc.store_id, (u) => can(u.role, 'tracking.view'));
   emitWebhook('tracking.session.started', { sessionId: result.sessionId, campaignId: fc.campaign_id, storeId: fc.store_id, startedAt });
 
-  // Cookie vale até 1 h depois do vencimento: o app ainda consegue mandar o que ficou guardado sem internet
-  res.cookie(FIELD_COOKIE, token, cookieOpts(new Date(fc.expires_at).getTime() - Date.now() + 3600_000));
+  // Cookie vale até 24 h depois do vencimento: o app ainda consegue mandar o que ficou guardado sem internet
+  // (só entram pontos capturados durante o percurso)
+  res.cookie(FIELD_COOKIE, token, cookieOpts(new Date(fc.expires_at).getTime() - Date.now() + 24 * 3600_000));
   const { rows: pr } = await pool.query(`${PASS_SQL} WHERE p.id = $1`, [result.passId]);
   return res.status(201).json({
     token,
