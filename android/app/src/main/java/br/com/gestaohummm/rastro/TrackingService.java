@@ -48,7 +48,9 @@ public class TrackingService extends Service implements LocationListener {
     public static final String EXTRA_SESSION = "session";
     public static final String EXTRA_EXPIRES = "expiresAt";
     private static final String CHANNEL = "rastreamento";
+    private static final String CHANNEL_ALERT = "alerta_area";
     private static final int NOTIF_ID = 42;
+    private static final int ALERT_ID = 43;
     private static final long MIN_INTERVAL_MS = 3000;
     private static final float MIN_DISTANCE_M = 4f;
 
@@ -56,6 +58,9 @@ public class TrackingService extends Service implements LocationListener {
     private ScheduledExecutorService uploader;
     private PowerManager.WakeLock wakeLock;
     private boolean listening = false;
+    /** área da campanha (aviso de saída); recarregada quando a página manda outra */
+    private AreaGuard guard;
+    private String guardKey;
 
     public static SharedPreferences prefs(Context ctx) {
         return ctx.getSharedPreferences("rastro", Context.MODE_PRIVATE);
@@ -102,8 +107,40 @@ public class TrackingService extends Service implements LocationListener {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationChannel ch = new NotificationChannel(CHANNEL, "Rastreamento do percurso", NotificationManager.IMPORTANCE_LOW);
             ch.setDescription("Aparece enquanto o RASTRO registra o percurso.");
-            ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).createNotificationChannel(ch);
+            NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            nm.createNotificationChannel(ch);
+            NotificationChannel alert = new NotificationChannel(CHANNEL_ALERT, "Aviso de saída da área", NotificationManager.IMPORTANCE_HIGH);
+            alert.setDescription("Avisa com som e vibração quando você sai da área da campanha.");
+            alert.enableVibration(true);
+            alert.setVibrationPattern(new long[]{0, 600, 250, 600, 250, 600});
+            nm.createNotificationChannel(alert);
         }
+    }
+
+    /** Confere se a posição está dentro da área da campanha e avisa quando sai ou volta */
+    private void checkArea(Location loc) {
+        SharedPreferences p = prefs(this);
+        String geo = p.getString("areaGeo", null);
+        if (geo == null) { guard = null; guardKey = null; return; }
+        String key = p.getString("areaSession", "") + "|" + geo.length() + "|" + geo.hashCode();
+        if (guard == null || !key.equals(guardKey)) {
+            try { guard = new AreaGuard(geo, p.getFloat("areaMargin", 30f)); guardKey = key; } catch (Exception e) { guard = null; guardKey = null; return; }
+        }
+        if (loc.hasAccuracy() && loc.getAccuracy() > 60) return; // posição ruim: não decide nada
+        int change = guard.update(loc.getLatitude(), loc.getLongitude());
+        p.edit().putBoolean("outsideArea", guard.isOutside()).apply();
+        if (change == 0) return;
+        Intent open = new Intent(this, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        PendingIntent pi = PendingIntent.getActivity(this, 1, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        Notification.Builder b = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O ? new Notification.Builder(this, CHANNEL_ALERT) : new Notification.Builder(this))
+                .setSmallIcon(R.drawable.ic_notif)
+                .setContentIntent(pi)
+                .setAutoCancel(true)
+                .setCategory(Notification.CATEGORY_ALARM);
+        if (change > 0) b.setContentTitle("Você saiu da área da campanha").setContentText("Volte para a área marcada no mapa do RASTRO.");
+        else b.setContentTitle("Você voltou para a área da campanha").setContentText("Pode continuar o percurso.");
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) { b.setPriority(Notification.PRIORITY_HIGH); b.setDefaults(Notification.DEFAULT_ALL); }
+        ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).notify(ALERT_ID, b.build());
     }
 
     private Notification buildNotification(String text) {
@@ -188,6 +225,7 @@ public class TrackingService extends Service implements LocationListener {
                 loc.hasBearing() ? loc.getBearing() : null,
                 Instant.ofEpochMilli(loc.getTime()).toString());
         prefs(this).edit().putLong("lastFixAt", System.currentTimeMillis()).putFloat("lastAccuracy", loc.hasAccuracy() ? loc.getAccuracy() : -1f).apply();
+        try { checkArea(loc); } catch (Exception ignored) { }
     }
 
     @Override public void onStatusChanged(String provider, int status, Bundle extras) { }

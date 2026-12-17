@@ -8,6 +8,8 @@ import { apkUrl, nativeBridge, nativeInfo, nativeStatus, type NativeStatus } fro
 import { isIos } from '../components/IosInstallBanner';
 import { Badge, Button, ErrorBox, Field, Input, Notice, Spinner, useConfirm, cx } from '../components/ui';
 import { TRACCAR_IOS, traccarConfigLink, traccarServerUrl } from '../components/TraccarSetup';
+import { FieldNav, useFieldNav } from '../components/FieldNav';
+import { Navigation } from 'lucide-react';
 
 /**
  * Divulgador sem login.
@@ -22,7 +24,7 @@ const writeLocal = (patch: Local) => { try { localStorage.setItem(LOCAL, JSON.st
 function remaining(iso: string) {
   const ms = new Date(iso).getTime() - Date.now();
   if (ms <= 0) return 'vencido';
-  const h = Math.floor(ms / 3600_000), m = Math.ceil((ms % 3600_000) / 60_000);
+  const total = Math.ceil(ms / 60_000), h = Math.floor(total / 60), m = total % 60;
   return h ? `${h} h ${m} min` : `${m} min`;
 }
 
@@ -77,15 +79,24 @@ function CodeForm({ platform, onDone, endedReason }: { platform: 'ANDROID_APP' |
 }
 
 function Running({ pass, onFinish, busy, extra }: { pass: any; onFinish: () => void; busy: boolean; extra?: React.ReactNode }) {
+  const nav = useFieldNav(pass);
+  const [navOpen, setNavOpen] = useState(false);
+  const car = pass.promoterKind === 'SOUND_CAR';
+  const navButton = nav?.active && (
+    <Button variant={car ? 'primary' : 'secondary'} className="w-full h-12" icon={<Navigation className="size-5" />} onClick={() => setNavOpen(true)}>
+      Abrir mapa de navegação
+    </Button>
+  );
   const lastAt = pass.lastPointReceivedAt ? new Date(pass.lastPointReceivedAt).getTime() : null;
   const silent = lastAt === null ? Date.now() - new Date(pass.startedAt).getTime() > 3 * 60_000 : Date.now() - lastAt > 5 * 60_000;
   return (
     <div className="space-y-4">
+      {navOpen && nav?.active && <FieldNav nav={nav} onClose={() => setNavOpen(false)} />}
       <div className="flex items-start justify-between gap-3">
         <div>
           <div className="text-xs text-ink-3">Olá, {pass.promoterName.split(' ')[0]}</div>
           <div className="font-semibold text-ink">{pass.campaign.name}</div>
-          <div className="text-xs text-ink-3">{pass.store.name}</div>
+          <div className="text-xs text-ink-3">{pass.store.name}{car ? ' · Carro de som' : ''}</div>
         </div>
         <Badge tone={silent ? 'warn' : 'info'}>{silent ? 'Sem posições recentes' : 'Percurso em andamento'}</Badge>
       </div>
@@ -98,7 +109,10 @@ function Running({ pass, onFinish, busy, extra }: { pass: any; onFinish: () => v
         <div className="rounded-xl bg-panel-2 border border-line p-3"><div className="text-lg font-semibold tabular">{pass.pointsCount}</div><div className="text-[11px] text-ink-3">posições registradas</div></div>
         <div className="rounded-xl bg-panel-2 border border-line p-3"><div className="text-lg font-semibold tabular">{remaining(pass.expiresAt)}</div><div className="text-[11px] text-ink-3">até o código vencer</div></div>
       </div>
+      {car && navButton}
+      {car && nav?.area && <p className="text-xs text-ink-3 -mt-2">Se sair da área da campanha, o celular avisa{nativeBridge() ? ', mesmo com a tela apagada' : ' enquanto o mapa estiver aberto'}.</p>}
       {extra}
+      {!car && navButton}
       <Button variant="danger" className="w-full h-12" icon={<Square className="size-5" />} loading={busy} onClick={onFinish}>Finalizar percurso</Button>
     </div>
   );

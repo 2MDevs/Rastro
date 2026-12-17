@@ -46,7 +46,12 @@ describe('carro de som: tipo, velocidade e ruas', () => {
     const step = 11 / (111_195 * Math.cos((22.9 * Math.PI) / 180));
     const points = Array.from({ length: 45 }, (_, i) => ({ id: `s${i}`, lat: base.lat, lng: base.lng + i * step, accuracy: 6, capturedAt: new Date(t0 + i * 1000).toISOString() }));
     expect((await a.post('/api/field/points').send({ points })).body.inserted).toBe(45);
+    const nav = await a.get('/api/field/nav');
+    expect(nav.body).toMatchObject({ active: true, promoterKind: 'SOUND_CAR', outsideMarginM: 30 });
+    expect(nav.body.area.geometry.type).toBe('Polygon');
+    expect(nav.body.track.length).toBe(1);
     await a.post('/api/field/finish').send({});
+    expect((await a.get('/api/field/nav')).body.active).toBe(false);
 
     const s = await g.get(`/api/tracking/sessions/${sid}`);
     expect(s.body.promoterKind).toBe('SOUND_CAR');
