@@ -60,6 +60,8 @@ export interface MapViewProps {
   navigation?: boolean;
   fitPadding?: number | { top: number; right: number; bottom: number; left: number };
   focus?: { center: LatLng; zoom?: number; key: string | number } | null;
+  /** modo navegação (estilo GPS de carro): o mapa segue a posição, inclinado e girado para onde a pessoa vai */
+  follow?: { lng: number; lat: number; bearing?: number | null } | null;
   /** desenho de perímetro */
   drawing?: boolean;
   /** mude o valor para apagar o desenho e recomeçar */
@@ -462,6 +464,14 @@ export function MapView(props: MapViewProps) {
       if (!wanted.has(id)) { entry.m.remove(); setTimeout(() => entry.root.unmount()); markers.current.delete(id); }
     }
   }, [ready, props.stores, visible.stores]);
+
+  // Modo navegação: segue a posição, com o mapa inclinado e virado para a direção do movimento
+  useEffect(() => {
+    const m = map.current;
+    const f = props.follow;
+    if (!m || !ready || !f) return;
+    m.easeTo({ center: [f.lng, f.lat], zoom: Math.max(m.getZoom(), 16.5), pitch: 55, bearing: f.bearing ?? m.getBearing(), duration: 900 });
+  }, [ready, props.follow?.lng, props.follow?.lat, props.follow?.bearing]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Reenquadrar
   const fitData = useMemo(() => ({ ...props }), [props.fitKey]); // eslint-disable-line react-hooks/exhaustive-deps

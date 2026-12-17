@@ -11,7 +11,7 @@ import { getInt } from '../settings';
 import { SESSION_SQL, sessionDto, promoterKindSchema, PROMOTER_KIND_LABEL } from './tracking';
 import { scheduleSessionReport } from '../services/trackReport';
 import { insertSessionPoints } from '../services/pointIngest';
-import { scheduleCoverage } from '../services/coverage';
+import { scheduleCoverage, sessionTrack, displayTrackParams } from '../services/coverage';
 import { broadcast } from '../services/realtime';
 import { emitWebhook } from '../services/webhooks';
 import { identifierHint, newTrackerIdentifier } from '../ingest/externalTrackers';
@@ -282,6 +282,31 @@ fieldRouter.post('/redeem', redeemLimiter, h(async (req, res) => {
 fieldRouter.get('/me', h(async (req, res) => {
   const p = await settle(await loadPass(req));
   return res.json(passDto(p));
+}));
+
+/**
+ * Mapa de navegação do divulgador (tela do app/página com o percurso em andamento): área da campanha,
+ * ruas anunciadas, loja e o caminho já feito. O celular avisa quando sai da área.
+ */
+fieldRouter.get('/nav', h(async (req, res) => {
+  const p = await settle(await loadPass(req));
+  if (!isOpen(p) || !p.session_id) return res.json({ active: false });
+  const { rows: cr } = await pool.query(
+    `SELECT c.name, a.name AS area_name, a.geometry AS area_geometry, s.name AS store_name, s.lat, s.lng
+       FROM campaigns c JOIN stores s ON s.id = c.store_id LEFT JOIN coverage_areas a ON a.id = c.coverage_area_id WHERE c.id = $1`, [p.campaign_id]);
+  const { rows: streets } = await pool.query('SELECT name, geometry FROM planned_streets WHERE campaign_id = $1', [p.campaign_id]);
+  const track = await sessionTrack(p.session_id, await displayTrackParams());
+  const c = cr[0] ?? {};
+  return res.json({
+    active: true,
+    promoterKind: p.promoter_kind ?? 'FOOT',
+    area: c.area_geometry ? { name: c.area_name, geometry: c.area_geometry } : null,
+    store: c.lat === null || c.lat === undefined ? null : { name: c.store_name, lat: c.lat, lng: c.lng },
+    streets: streets.map((x) => ({ name: x.name, geometry: x.geometry })),
+    track: track.segments,
+    /** distância da borda (m) para avisar que saiu da área: o GPS erra alguns metros */
+    outsideMarginM: 30,
+  });
 }));
 
 const FieldPoint = z.object({

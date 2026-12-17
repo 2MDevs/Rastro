@@ -191,3 +191,9 @@ As notas de cada atualização aparecem dentro do sistema (Sistema › Artefatos
 - Novo perfil **Franqueado**, para quem é dono de uma ou várias lojas: o Administrador cadastra e marca as lojas dele.
 - O franqueado usa a mesma área de trabalho da Matriz (mapa, janelas com abas, filtragem), mas enxerga só as próprias lojas.
 - Cadastra e vincula gerentes e divulgadores apenas nas lojas dele.
+
+## Mapa de navegação do carro de som, com aviso de saída da área
+
+- Na tela do percurso (app Android e página do iPhone), o botão **Abrir mapa de navegação** mostra o mapa em tela cheia seguindo o carro, inclinado e virado para onde ele vai (estilo GPS de carro), com a área da campanha, as ruas anunciadas, a loja, o caminho já feito e a velocidade atual. A tela fica ligada enquanto o mapa está aberto.
+- **Saiu da área** (mais de 30 m fora da borda, em 2 leituras seguidas): aviso vermelho, som e voz ("você saiu da área da campanha") com o mapa aberto. No **app Android**, o aviso vem também como notificação com som e vibração **mesmo com a tela apagada**, e avisa de novo quando volta. No iPhone (Traccar Client), o aviso só funciona com o mapa aberto, por limite do iPhone.
+- O aviso com a tela apagada precisa da versão nova do app Android (baixar de novo pelo link da loja).

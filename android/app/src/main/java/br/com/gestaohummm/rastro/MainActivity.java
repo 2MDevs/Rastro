@@ -176,6 +176,18 @@ public class MainActivity extends Activity {
             return true;
         }
 
+        /**
+         * Área da campanha (GeoJSON Polygon/MultiPolygon) para o aviso de saída com a tela apagada.
+         * geojson vazio desliga o aviso.
+         */
+        @JavascriptInterface
+        public void setArea(String sessionId, String geojson, double marginM) {
+            SharedPreferences.Editor ed = TrackingService.prefs(MainActivity.this).edit();
+            if (geojson == null || geojson.isEmpty()) ed.remove("areaGeo").remove("areaSession").putBoolean("outsideArea", false);
+            else ed.putString("areaGeo", geojson).putString("areaSession", sessionId == null ? "" : sessionId).putFloat("areaMargin", (float) marginM);
+            ed.apply();
+        }
+
         /** Para o GPS e devolve quantos pontos ainda faltam enviar (o envio continua sozinho) */
         @JavascriptInterface
         public int stop() {
@@ -198,6 +210,7 @@ public class MainActivity extends Activity {
                         .put("sessionId", session == null ? JSONObject.NULL : session)
                         .put("pending", PointStore.get(MainActivity.this).countAll())
                         .put("lastFixAt", p.getLong("lastFixAt", 0))
+                        .put("outsideArea", p.getBoolean("outsideArea", false))
                         .put("accuracy", p.getFloat("lastAccuracy", -1f))
                         .put("lastSyncAt", p.getLong("lastSyncAt", 0))
                         .put("lastError", p.getString("lastError", ""))
